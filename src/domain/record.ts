@@ -7,6 +7,9 @@
  * - The record starts at the first planned day.
  * - A closed day (N+1.0000 ≤ now) is done or missed; today is done as soon as
  *   every item is satisfied.
+ * - A cycle's last day (10c+9) also requires approving cycle c+1 before the
+ *   day ends: a derived plan-cycle item, last in the list (from
+ *   PLAN_CYCLE_SINCE_UNIX on).
  * - Streak: consecutive days without an unprotected miss. A missed day uses a
  *   reserve if one is held and the previous day was not missed (a protected
  *   day still counts as missed for this rule): the streak holds. Otherwise it
@@ -15,8 +18,9 @@
  */
 
 import type { DayConfig } from '../time/daykeep';
-import { approvalFor, dayAt, findPlan, firstCoveredDay, isDayPlanned, isOnTime } from './plan';
+import { approvalFor, dayAt, dayStartUnix, findPlan, firstCoveredDay, isDayPlanned, isOnTime } from './plan';
 import type {
+  CycleApproval,
   DayPlan,
   DrillLog,
   Justification,
@@ -135,8 +139,26 @@ export function evaluateItems(items: PlanItem[], logs: DayLogs): ItemProgress[] 
         const ok = logs.lessons.some((l) => l.skillId === item.skillId);
         return { item, satisfied: ok, current: ok ? 1 : 0, required: 1 };
       }
+      case 'plan-cycle':
+        // Derived by planCycleProgress, never in a stored plan (validatePlanItems refuses it).
+        return { item, satisfied: false, current: 0, required: 1 };
     }
   });
+}
+
+/**
+ * The rule starts with this release (2026-11-30 18:15 UTC): last days that
+ * ended before it keep the status they had, so the past isn't re-judged.
+ */
+export const PLAN_CYCLE_SINCE_UNIX = 1796062500;
+
+/** The obligatory "plan the next cycle" item of a cycle's last day, or null on other days. */
+export function planCycleProgress(day: number, cycles: CycleApproval[], cfg: DayConfig): ItemProgress | null {
+  if (day % 10 !== 9 || dayStartUnix(day + 1, cfg) <= PLAN_CYCLE_SINCE_UNIX) return null;
+  const cycle = (day + 1) / 10;
+  const approval = approvalFor(cycles, cycle);
+  const ok = !!approval && dayAt(approval.approvedUnix, cfg) <= day;
+  return { item: { id: `plan-cycle:${cycle}`, kind: 'plan-cycle', cycle }, satisfied: ok, current: ok ? 1 : 0, required: 1 };
 }
 
 /* --- indexing ----------------------------------------------------------- */
@@ -208,6 +230,8 @@ function evaluateWith(
   const planned = isDayPlanned(day, data.cycles, data.plans, cfg);
   const plan = findPlan(data.plans, day);
   const items = plan ? evaluateItems(plan.items, index.logsOf(day)) : [];
+  const planCycle = items.length > 0 ? planCycleProgress(day, data.cycles, cfg) : null;
+  if (planCycle) items.push(planCycle);
   const satisfiedCount = items.filter((i) => i.satisfied).length;
   const allDone = planned && items.length > 0 && satisfiedCount === items.length;
   let status: DayStatus;

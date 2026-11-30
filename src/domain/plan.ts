@@ -56,7 +56,9 @@ export type PlanProblem =
   | 'bad_routine'
   | 'bad_rest_kind'
   | 'duplicate_learn'
-  | 'bad_skill';
+  | 'bad_skill'
+  /** A derived item (plan-cycle) saved into a plan. */
+  | 'derived_item';
 
 function isPositiveInt(n: unknown): boolean {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1;
@@ -97,6 +99,9 @@ export function validatePlanItems(items: PlanItem[]): PlanProblem[] {
       case 'learn':
         lessons++;
         if (!LESSONS[item.skillId]) problems.add('bad_skill');
+        break;
+      case 'plan-cycle':
+        problems.add('derived_item');
         break;
     }
   }

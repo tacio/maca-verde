@@ -36,7 +36,7 @@ export function TodayScreen({ preview }: { preview?: string }) {
   const today = record.today;
   const t = record.todayEval;
   const custom = data.routines;
-  const primary = todayPrimary(record, data.cycles, now, cfg);
+  const primary = todayPrimary(record, data.cycles);
   const allDone = t.status === 'done';
 
   // Frozen at mount: what changed since Today was last on screen.
@@ -122,6 +122,29 @@ export function TodayScreen({ preview }: { preview?: string }) {
     />
   );
 
+  if (primary.kind === 'no-plan' && primary.late) {
+    const { cycle, days } = primary.late;
+    return (
+      <TabScreen
+        screen="today"
+        action={
+          <Button variant="primary" full icon={CalendarPlus} onClick={() => open(`cycle:${cycle}`)}>
+            Plan cycle {cycle}
+          </Button>
+        }
+      >
+        {header}
+        {stats}
+        <EmptyState
+          tone="caution"
+          icon={TriangleAlert}
+          title={`Cycle ${cycle} started without a plan`}
+          body={`Today won't count. Plan now so the other ${days === 1 ? 'day' : `${days} days`} do.`}
+        />
+      </TabScreen>
+    );
+  }
+
   if (primary.kind === 'no-plan') {
     return (
       <TabScreen
@@ -144,25 +167,23 @@ export function TodayScreen({ preview }: { preview?: string }) {
   const recovery = recoveryLine(record);
   const halt = haltLine(data.moods, today, cfg);
   const due = nextCycleDue(data.cycles, today, now, cfg);
-  const showCycleRow = primary.kind !== 'cycle' && due !== null && due.in <= CYCLE_NOTICE_DAYS * cfg.dayLength;
+  // On a cycle's last day, planning the next one is an item of the checklist instead.
+  const planCycleToday = t.items.some((p) => p.item.kind === 'plan-cycle');
+  const showCycleRow = !planCycleToday && due !== null && due.in <= CYCLE_NOTICE_DAYS * cfg.dayLength;
   const previewItem = preview ? t.items.find((p) => p.item.id === preview && p.item.kind === 'workout') : undefined;
 
   const openItem = (p: ItemProgress) => open(p.item.kind === 'workout' ? `preview:${p.item.id}` : itemFlow(p.item));
 
   let action;
   if (previewItem) action = undefined; // the sheet holds the one primary (Start)
-  else if (primary.kind === 'item')
+  else if (primary.kind === 'item') {
+    const k = primary.progress.item.kind;
     action = (
-      <Button variant="primary" full icon={primary.progress.item.kind === 'mood' ? Smile : primary.progress.item.kind === 'learn' ? GraduationCap : Play} onClick={() => open(itemFlow(primary.progress.item))}>
+      <Button variant="primary" full icon={k === 'mood' ? Smile : k === 'learn' ? GraduationCap : k === 'plan-cycle' ? CalendarPlus : Play} onClick={() => open(itemFlow(primary.progress.item))}>
         {primaryText(primary.progress.item, cfg, data.sessions, custom)}
       </Button>
     );
-  else if (primary.kind === 'cycle')
-    action = (
-      <Button variant="primary" full icon={CalendarPlus} onClick={() => open(`cycle:${primary.cycle}`)}>
-        Plan next cycle
-      </Button>
-    );
+  }
   else
     action = (
       <Button variant="primary" full icon={BarChart3} onClick={() => setTab('progress')}>

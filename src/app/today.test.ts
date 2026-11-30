@@ -30,7 +30,7 @@ const since = (s: string) => '.' + 'D'.repeat(15 - (s.length - 1)) + s; // setup
 describe('todayPrimary', () => {
   const primary = (history: string, opts?: Parameters<typeof rec>[1]) => {
     const { f, r } = rec(history, opts);
-    return todayPrimary(r, f.data.cycles, f.now, cfg);
+    return todayPrimary(r, f.data.cycles);
   };
 
   it('warm-up and nothing planned', () => {
@@ -49,14 +49,24 @@ describe('todayPrimary', () => {
     expect(mid.kind === 'item' && mid.progress.item.kind).toBe('mood');
   });
 
-  it('day done: approving a cycle starting within a day becomes primary', () => {
+  it("a cycle's last day ends with planning the next cycle, an item of the day", () => {
     expect(primary(since('D'))).toEqual({ kind: 'done' });
-    // 14359 done, cycle 1436 starts at 14360.0000 (< 1 day away) and isn't approved
-    expect(primary('.' + 'D'.repeat(20), { today: 14359 })).toEqual({ kind: 'cycle', cycle: 1436 });
-    // 2 days away: not yet primary
+    // 14359's own items done; cycle 1436 isn't approved: planning it is the last item
+    const last = primary('.' + 'D'.repeat(20), { today: 14359 });
+    expect(last.kind === 'item' && last.progress.item).toEqual({ id: 'plan-cycle:1436', kind: 'plan-cycle', cycle: 1436 });
+    // 2 days before the cycle: no such item yet
     expect(primary('.' + 'D'.repeat(19), { today: 14358 })).toEqual({ kind: 'done' });
     // approved already
     expect(primary('.' + 'D'.repeat(20), { today: 14359, approveNext: true })).toEqual({ kind: 'done' });
+  });
+
+  it('no plan because the cycle started unapproved: late, with the days still to save', () => {
+    const { f, r } = rec('.' + 'D'.repeat(20) + 'T', { today: 14360 });
+    const cycles = f.data.cycles.filter((c) => c.cycle !== 1436);
+    const plans = f.data.plans.filter((p) => p.day < 14360);
+    const late = computeRecord({ ...f.data, cycles, plans }, f.now, cfg);
+    expect(todayPrimary({ ...late, pendingJustifications: [] }, cycles)).toEqual({ kind: 'no-plan', late: { cycle: 1436, days: 9 } });
+    expect(r.todayEval.planned).toBe(true);
   });
 
   it('opens the right flow per item', () => {
@@ -64,6 +74,7 @@ describe('todayPrimary', () => {
     expect(itemFlow({ id: 'r1', kind: 'rest', restKind: 'silence', durationSeconds: 900 })).toBe('rest:r1');
     expect(itemFlow({ id: 'm', kind: 'mood', count: 2 })).toBe('mood');
     expect(itemFlow({ id: 'd', kind: 'drill', count: 1 })).toBe('drill');
+    expect(itemFlow({ id: 'plan-cycle:1436', kind: 'plan-cycle', cycle: 1436 })).toBe('cycle:1436');
   });
 
   it('labels the primary with the length in seconds (prep + work + rests, as the HUD runs it)', () => {

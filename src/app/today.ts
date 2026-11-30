@@ -29,10 +29,11 @@ import { nextItem, routineName } from './view';
 
 /* --- primary action (J4) -------------------------------------------------- */
 
-/** Days before a cycle starts when Today shows a quiet "plan the next cycle" row. */
+/**
+ * Days before a cycle starts when Today shows a quiet "plan the next cycle"
+ * row. On the cycle's last day it's an obligatory item instead (record.ts).
+ */
 export const CYCLE_NOTICE_DAYS = 3;
-/** Days before a cycle starts when approving it becomes the primary, once today is done. */
-export const CYCLE_PRIMARY_DAYS = 1;
 
 export type TodayPrimary =
   /** Setup day: the record starts on `start`. */
@@ -41,12 +42,13 @@ export type TodayPrimary =
   | { kind: 'unplanned' }
   /** Missed days wait for a note; they block Today (J7). Oldest first. */
   | { kind: 'justify'; days: number[] }
-  /** Today has no approved plan. */
-  | { kind: 'no-plan' }
-  /** The next undone item (workouts first). */
+  /**
+   * Today has no approved plan. `late`: today's cycle started without approval;
+   * today can't count, but the cycle's later days still can (`days` of them).
+   */
+  | { kind: 'no-plan'; late?: { cycle: number; days: number } }
+  /** The next undone item (workouts first; planning the next cycle comes last). */
   | { kind: 'item'; progress: ItemProgress }
-  /** Today is done and the next cycle starts soon without approval. */
-  | { kind: 'cycle'; cycle: number }
   /** Today is done; nothing else is due. */
   | { kind: 'done' };
 
@@ -59,20 +61,22 @@ export function nextCycleDue(cycles: AppData['cycles'], today: number, now: numb
 
 /**
  * Today's one primary action, in the order of 02-workflows J4: a pending
- * justification blocks everything; then the next undone item; then, once the
- * day is done, approving a cycle that starts within a day; else "day done".
+ * justification blocks everything; then the next undone item (on a cycle's
+ * last day that ends with approving the next cycle); else "day done".
  */
-export function todayPrimary(record: RecordSummary, cycles: AppData['cycles'], now: number, cfg: DayConfig): TodayPrimary {
+export function todayPrimary(record: RecordSummary, cycles: AppData['cycles']): TodayPrimary {
   const start = record.recordStartDay;
   if (start === null) return { kind: 'unplanned' };
   if (record.today < start) return { kind: 'warmup', start };
   if (record.pendingJustifications.length > 0) return { kind: 'justify', days: record.pendingJustifications };
   const t = record.todayEval;
-  if (!t.planned || t.items.length === 0) return { kind: 'no-plan' };
+  if (!t.planned || t.items.length === 0) {
+    const cycle = cycleOf(record.today);
+    const days = cycle * 10 + 9 - record.today;
+    return !approvalFor(cycles, cycle) && days > 0 ? { kind: 'no-plan', late: { cycle, days } } : { kind: 'no-plan' };
+  }
   const next = nextItem(t.items);
   if (next) return { kind: 'item', progress: next };
-  const due = nextCycleDue(cycles, record.today, now, cfg);
-  if (due && due.in <= CYCLE_PRIMARY_DAYS * cfg.dayLength) return { kind: 'cycle', cycle: due.cycle };
   return { kind: 'done' };
 }
 
@@ -89,6 +93,8 @@ export function itemFlow(item: PlanItem): string {
       return 'drill';
     case 'learn':
       return `learn:${item.id}`;
+    case 'plan-cycle':
+      return `cycle:${item.cycle}`;
   }
 }
 
@@ -116,6 +122,8 @@ export function primaryText(item: PlanItem, cfg: DayConfig, sessions: WorkoutSes
       return 'Start pause drill';
     case 'learn':
       return `Learn ${exerciseName(item.skillId)}`;
+    case 'plan-cycle':
+      return 'Plan next cycle';
   }
 }
 
@@ -235,6 +243,8 @@ export function leftText(e: DayEvaluation, custom: WorkoutRoutine[] = []): strin
           return n === 1 ? '1 pause drill' : `${n} pause drills`;
         case 'learn':
           return `the ${exerciseName(p.item.skillId).toLowerCase()} lesson`;
+        case 'plan-cycle':
+          return `planning cycle ${p.item.cycle}`;
       }
     });
   return `${e.satisfiedCount} of ${e.totalCount} done · ${listJoin(left)} left`;

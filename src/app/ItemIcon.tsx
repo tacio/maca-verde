@@ -1,4 +1,4 @@
-import { Dumbbell, GraduationCap, Leaf, Smile, Wind, type LucideIcon } from 'lucide-react';
+import { CalendarPlus, Dumbbell, GraduationCap, Leaf, Smile, Wind, type LucideIcon } from 'lucide-react';
 import type { PlanItemKind } from '../domain/types';
 
 /** One icon per plan item kind (◐ mood, ⚡ drill in the wireframes). */
@@ -8,6 +8,7 @@ export const ITEM_ICON: Record<PlanItemKind, LucideIcon> = {
   mood: Smile,
   drill: Wind,
   learn: GraduationCap,
+  'plan-cycle': CalendarPlus,
 };
 
 const COUNT_LABEL = { mood: ['mood check', 'mood checks'], drill: ['pause drill', 'pause drills'] } as const;

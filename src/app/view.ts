@@ -53,6 +53,8 @@ export function itemText(item: PlanItem, cfg: DayConfig, custom: WorkoutRoutine[
       return item.count === 1 ? 'Pause drill' : `${item.count} pause drills`;
     case 'learn':
       return `Learn · ${exerciseName(item.skillId)}`;
+    case 'plan-cycle':
+      return `Plan cycle ${item.cycle}`;
   }
 }
 
@@ -85,6 +87,8 @@ export function actionText(item: PlanItem, custom: WorkoutRoutine[] = []): strin
       return 'Start pause drill';
     case 'learn':
       return `Learn ${exerciseName(item.skillId)}`;
+    case 'plan-cycle':
+      return 'Plan next cycle';
   }
 }
 

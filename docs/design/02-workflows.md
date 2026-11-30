@@ -111,7 +111,7 @@ Restore from backup is offered on step 1 as a link.
 
 ### J2 — Approve the next cycle
 
-Entry: a card on Today from 3 days before the next cycle starts, and Plan → "Next cycle". Becomes Today's primary action once today's items are done.
+Entry: a card on Today from 3 days before the next cycle starts, and Plan → "Next cycle". On the cycle's last day (10c+9) planning cycle c+1 is an obligatory item of that day ("Plan cycle c+1", last in the checklist, derived — never stored in a plan): the day is done only once the next cycle is approved before it ends, otherwise it closes missed. It replaces the card that day. The rule applies to last days ending after 2026-11-30 18:15 UTC (its release); earlier days keep their status. If a cycle starts unapproved anyway, Today shows a caution state ("Cycle N started without a plan · Today won't count. Plan now so the other k days do.") with "Plan cycle N" as primary; a late approval earns no protection and never rescues today.
 
 ```
 ┌───────────────────────────────────┐
@@ -188,7 +188,7 @@ Entry: a card on Today from 3 days before the next cycle starts, and Plan → "N
 └───────────────────────────────────┘
 ```
 
-- Primary action = the next undone item, in order: a due lesson first, then the workout in the morning, otherwise top of list. Priority override: pending justification (J7) blocks; next cycle unapproved and starting within 1 day → primary after today's items are done.
+- Primary action = the next undone item, in order: a due lesson first, then the workout in the morning, otherwise top of list. Priority override: pending justification (J7) blocks. On a cycle's last day, "Plan cycle c+1" is the last item, so it becomes primary after the others.
 - Tapping a workout row opens a preview sheet (exercises, intervals, "How?" per exercise).
 
 **Workout HUD** (P12, P15 hands-free: the screen stays on until the workout ends)

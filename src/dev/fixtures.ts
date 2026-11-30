@@ -376,7 +376,7 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     fixture: { history: '.' + run(10) + 'T', today: 14350, cleanCycleDue: true },
   },
   'cycle-tomorrow': {
-    description: "Today done, next cycle (1436) starts tomorrow unapproved: approving it is Today's primary",
+    description: "Last day of cycle 1435, items done, cycle 1436 unapproved: planning it is the day's last item and the primary",
     fixture: { history: '.' + run(19) + 'D', today: 14359 },
   },
   'missed-yesterday': {
@@ -395,6 +395,15 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     description: 'Two misses in a row broke the streak (average as hero)',
     fixture: { history: since14340(run(13) + 'MM', 'T'), today: TODAY },
   },
+  'cycle-late-today': {
+    description: 'Today after cycle 1436 started without approval: caution, today won\'t count, plan the other 9 days',
+    fixture: { history: '.' + run(20) + 'T', today: 14360 },
+    tweak: (data) => {
+      data.cycles = data.cycles.filter((c) => c.cycle !== 1436);
+      data.plans = data.plans.filter((p) => p.day < 14360);
+      data.justifications.push({ day: 14359, reason: 'forgot', text: 'Forgot to plan the next cycle', unix: dayStartUnix(14360, DEFAULT_CONFIG) + 600 });
+    },
+  },
   'cycle-due': {
     description: "Today done, next cycle (1436) starts in 2 days and isn't approved",
     fixture: { history: '.' + run(18) + 'D', today: 14358 },
@@ -410,11 +419,13 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     screen: 'cycle',
   },
   'cycle-late': {
-    description: 'Cycle 1436 started today without approval: the other 9 days can still be planned (late, no reserve)',
+    description: 'Cycle 1436 started today without approval: the other 9 days can still be planned (late, no reserve); 14359 missed, justified',
     fixture: { history: '.' + run(20) + 'T', today: 14360 },
     tweak: (data) => {
       data.cycles = data.cycles.filter((c) => c.cycle !== 1436);
       data.plans = data.plans.filter((p) => p.day < 14360);
+      // Planning 1436 was 14359's last item: that day closed missed.
+      data.justifications.push({ day: 14359, reason: 'forgot', text: 'Forgot to plan the next cycle', unix: dayStartUnix(14360, DEFAULT_CONFIG) + 600 });
     },
     screen: 'cycle',
   },

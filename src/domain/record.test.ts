@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, parseDate, type DayConfig } from '../time/daykeep';
 import { buildFixture } from '../dev/fixtures';
 import { dayStartUnix } from './plan';
-import { computeRecord, evaluateDay, evaluateItems, matchItems, recordStartDay, type DayLogs } from './record';
+import { computeRecord, evaluateDay, evaluateItems, matchItems, planCycleProgress, recordStartDay, type DayLogs } from './record';
 import type { MoodCheck, PlanItem, RecordData, RestSession, WorkoutSession } from './types';
 
 const CFG = DEFAULT_CONFIG;
@@ -174,6 +174,40 @@ describe('record start and day statuses', () => {
   });
 });
 
+describe("planning the next cycle on a cycle's last day", () => {
+  const history = '.' + 'D'.repeat(20); // setup 14339, ends on 14359 (cycle 1435's last day)
+
+  it('is a derived item, last, satisfied once the next cycle is approved that day or earlier', () => {
+    const f = fx(history, 14359);
+    const t = computeRecord(f.data, f.now, CFG).todayEval;
+    expect(t.items.at(-1)).toMatchObject({ item: { kind: 'plan-cycle', cycle: 1436 }, satisfied: false });
+    expect(t.status).toBe('today');
+    expect(f.data.plans.every((p) => p.items.every((i) => i.kind !== 'plan-cycle'))).toBe(true);
+    const ok = fx(history, 14359, { approveNext: true });
+    expect(computeRecord(ok.data, ok.now, CFG).todayEval.status).toBe('done');
+  });
+
+  it('not on last days that ended before the rule existed', () => {
+    // DEFAULT_CONFIG: day 9830 starts 2026-11-30 00:00 UTC, before the cutoff that day
+    expect(planCycleProgress(9829, [], CFG)).toBeNull();
+    expect(planCycleProgress(9839, [], CFG)).toMatchObject({ satisfied: false });
+  });
+
+  it('only on day 10c+9', () => {
+    const f = fx('.' + 'D'.repeat(19), 14358);
+    expect(computeRecord(f.data, f.now, CFG).todayEval.items.some((p) => p.item.kind === 'plan-cycle')).toBe(false);
+  });
+
+  it('a last day closed without approving the next cycle is missed', () => {
+    const f = fx(history, 14359);
+    const late = { ...f.data, cycles: [...f.data.cycles, { cycle: 1436, approvedUnix: at(14360, 0.1) }] };
+    const r = computeRecord(late, at(14360, 0.2), CFG);
+    expect(r.days.find((d) => d.day === 14359)?.status).toBe('missed');
+    // earlier cycles were approved on their last day by the fixture: done
+    expect(r.days.find((d) => d.day === 14349)?.status).toBe('done');
+  });
+});
+
 describe('streak and reserves', () => {
   it('streak counts done days and includes today once done', () => {
     expect(computeRecord(fx('.DDDT', 14355).data, fx('.DDDT', 14355).now, CFG).streak).toBe(3);
@@ -197,9 +231,12 @@ describe('streak and reserves', () => {
     const f = fx('.' + 'D'.repeat(15) + 'T', 14355);
     const late = f.data.cycles.map((c) => (c.cycle === 1435 ? { ...c, approvedUnix: at(14350, 0.01) } : c));
     const r = computeRecord({ ...f.data, cycles: late }, f.now, CFG);
-    // 14350 isn't covered → missed, consumed the onboarding reserve; no credit for 1435
+    // 14349 didn't plan 1435 in time → missed, consumed the onboarding reserve;
+    // 14350 isn't covered → missed right after, breaks the streak; no credit for 1435
+    expect(r.days.find((d) => d.day === 14349)!.status).toBe('missed');
     expect(r.days.find((d) => d.day === 14350)!.status).toBe('missed');
-    expect(r.protectedDays).toEqual([14350]);
+    expect(r.protectedDays).toEqual([14349]);
+    expect(r.brokenDays).toEqual([14350]);
     expect(r.reservesHeld).toBe(0);
   });
 

@@ -90,7 +90,8 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
   'justify-stack': (r) => expect(r.pendingJustifications).toHaveLength(3),
   'cycle-tomorrow': (r) => {
     expect(r.today).toBe(14359);
-    expect(r.todayEval.status).toBe('done');
+    expect(r.todayEval.status).toBe('today');
+    expect(r.todayEval.items.filter((p) => !p.satisfied).map((p) => p.item.kind)).toEqual(['plan-cycle']);
   },
   'missed-yesterday': (r) => {
     expect(r.pendingJustifications).toEqual([r.today - 1]);
@@ -131,9 +132,14 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
     expect(r.protectedDays).toEqual([]);
     expect(r.days.slice(0, 10).every((e) => e.status === 'done')).toBe(true);
   },
+  'cycle-late-today': (r) => {
+    expect(r.todayEval.planned).toBe(false);
+    expect(r.pendingJustifications).toEqual([]);
+  },
   'cycle-late': (r) => {
     expect(r.today).toBe(14360);
     expect(r.todayEval.planned).toBe(false); // cycle 1436 started without approval
+    expect(r.days.find((d) => d.day === 14359)?.status).toBe('missed'); // its planning was due on 14359
     expect(r.pendingJustifications).toEqual([]);
   },
   'day-edit': (r) => expect(r.days.some((d) => d.status === 'upcoming')).toBe(true),

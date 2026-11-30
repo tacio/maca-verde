@@ -171,7 +171,19 @@ export interface LearnItem {
   skillId: string;
 }
 
-export type PlanItem = WorkoutItem | RestItem | MoodItem | DrillItem | LearnItem;
+/**
+ * Approving the next cycle: an obligatory item on every cycle's last day
+ * (day 10c+9 requires cycle c+1). Derived by the record, never stored in a
+ * plan or a template, never added in the day editor.
+ */
+export interface PlanCycleItem {
+  id: string;
+  kind: 'plan-cycle';
+  /** The cycle to approve. */
+  cycle: number;
+}
+
+export type PlanItem = WorkoutItem | RestItem | MoodItem | DrillItem | LearnItem | PlanCycleItem;
 export type PlanItemKind = PlanItem['kind'];
 
 export interface DayPlan {
