@@ -131,11 +131,11 @@ Steps are what the lesson screen shows, one per screen, ≤ 2 lines each. The la
     2. Pull your shoulder blades down and back; elbows stay straight. *(side, front)*
     3. You rise a few cm. Hold 1 s, lower slowly. *(side)*
     4. Try 5 pulls.
-11. **Boxer skip** — front · built from: rope bounce
+11. **Boxer skip** — front, diagonal · built from: rope bounce
     1. Start bouncing on both feet. *(front)*
-    2. Shift your weight to one foot, then the other, like a boxer. *(front)*
-    3. One turn of the rope per shift; eyes forward. *(front)*
-    4. Try 20 turns.
+    2. Shift your weight to one foot, then the other, like a boxer. *(diagonal)*
+    3. One turn of the rope per shift; eyes forward. *(diagonal)*
+    4. Try 20 turns. *(diagonal)*
 12. **Squat** — side, front
     1. Feet shoulder-width, toes slightly out. *(front)*
     2. Sit back and down, chest up, knees over toes. *(side)*
@@ -149,8 +149,9 @@ Steps are what the lesson screen shows, one per screen, ≤ 2 lines each. The la
 14. **Sprawl** — side · built from: squat, high plank
     1. Squat down and put your hands on the floor. *(side)*
     2. Step (or hop) your feet back into a high plank. *(side)*
-    3. Bring your feet back to your hands and stand up. *(side)*
-    4. Try 3 slow sprawls.
+    3. Bring your feet back to your hands. *(side)*
+    4. Stand up. *(side)*
+    5. Try 3 slow sprawls.
 15. **Mountain climbers** — side · built from: high plank
     1. Start in a high plank. *(side)*
     2. Bring one knee toward your chest, then return it. *(side)*
@@ -166,11 +167,11 @@ Steps are what the lesson screen shows, one per screen, ≤ 2 lines each. The la
     2. Arms overhead in a Y, thumbs up. *(top)*
     3. Lift both arms a few cm; hold 2 s, lower. *(side)*
     4. Try 5 lifts.
-18. **Prone T** — top
+18. **Prone T** — top, front
     1. Lie face down, chin tucked. *(top)*
     2. Arms straight out to the sides in a T, thumbs up. *(top)*
-    3. Pinch your shoulder blades and lift the arms; hold 2 s. *(top)*
-    4. Try 5 lifts.
+    3. Pinch your shoulder blades and lift the arms; hold 2 s. *(front: from the head end)*
+    4. Try 5 lifts. *(front)*
 19. **Prone W** — top, side
     1. Lie face down, chin tucked. *(side)*
     2. Elbows bent and pulled toward your ribs, hands up: a W. *(top)*
@@ -191,9 +192,9 @@ Steps are what the lesson screen shows, one per screen, ≤ 2 lines each. The la
     2. Exhale and curl your knees toward your chest. *(side)*
     3. Lower slowly; no swinging. *(side)*
     4. Try 5 knee raises.
-23. **Plank–dog reach** — side, front · built from: plank to down dog
+23. **Plank–dog reach** — side, diagonal · built from: plank to down dog
     1. Plank, then push back into downward dog. *(side)*
-    2. Reach one hand toward the opposite ankle. *(front)*
+    2. Reach one hand toward the opposite ankle. *(diagonal)*
     3. Back to plank; next time the other hand. *(side)*
     4. Try 4 reaches, 2 per side.
 24. **Hollow hold** — side · built from: hollow tuck
@@ -206,11 +207,11 @@ Steps are what the lesson screen shows, one per screen, ≤ 2 lines each. The la
     2. Rock gently toward your head and back to your hips. *(side)*
     3. Keep the banana shape the whole time. *(side)*
     4. Try 5 rocks.
-26. **Flexed-arm hang** — side, front
+26. **Flexed-arm hang** — side, front, diagonal
     1. Stand on a chair or jump to the bar. *(side)*
     2. Hold your chin at bar height, elbows tight to your ribs. *(front)*
-    3. Lower slowly, over 3 s, when you tire. *(side)*
-    4. Try a 5 s hold.
+    3. Lower slowly, over 3 s, when you tire. *(diagonal)*
+    4. Try a 5 s hold. *(diagonal)*
 27. **Sprawl burpee** — side · built from: sprawl
     1. Do a sprawl. *(side)*
     2. From the squat, jump up and clap overhead. *(side)*

@@ -113,9 +113,9 @@ export const LESSONS: Record<string, Lesson> = {
     parts: ['rope-bounce'],
     steps: [
       { text: 'Start bouncing on both feet.', views: ['front'] },
-      { text: 'Shift your weight to one foot, then the other, like a boxer.', views: ['front'] },
-      { text: 'One turn of the rope per shift; eyes forward.', views: ['front'] },
-      { text: 'Try 20 turns.', views: ['front'] },
+      { text: 'Shift your weight to one foot, then the other, like a boxer.', views: ['diagonal'] },
+      { text: 'One turn of the rope per shift; eyes forward.', views: ['diagonal'] },
+      { text: 'Try 20 turns.', views: ['diagonal'] },
     ],
   },
   'squat': {
@@ -144,7 +144,8 @@ export const LESSONS: Record<string, Lesson> = {
     steps: [
       { text: 'Squat down and put your hands on the floor.', views: ['side'] },
       { text: 'Step (or hop) your feet back into a high plank.', views: ['side'] },
-      { text: 'Bring your feet back to your hands and stand up.', views: ['side'] },
+      { text: 'Bring your feet back to your hands.', views: ['side'] },
+      { text: 'Stand up.', views: ['side'] },
       { text: 'Try 3 slow sprawls.', views: ['side'] },
     ],
   },
@@ -184,8 +185,8 @@ export const LESSONS: Record<string, Lesson> = {
     steps: [
       { text: 'Lie face down, chin tucked.', views: ['top'] },
       { text: 'Arms straight out to the sides in a T, thumbs up.', views: ['top'] },
-      { text: 'Pinch your shoulder blades and lift the arms; hold 2 s.', views: ['top'] },
-      { text: 'Try 5 lifts.', views: ['top'] },
+      { text: 'Pinch your shoulder blades and lift the arms; hold 2 s.', views: ['front'] },
+      { text: 'Try 5 lifts.', views: ['front'] },
     ],
   },
   'prone-w': {
@@ -233,7 +234,7 @@ export const LESSONS: Record<string, Lesson> = {
     parts: ['plank-to-downdog'],
     steps: [
       { text: 'Plank, then push back into downward dog.', views: ['side'] },
-      { text: 'Reach one hand toward the opposite ankle.', views: ['front'] },
+      { text: 'Reach one hand toward the opposite ankle.', views: ['diagonal'] },
       { text: 'Back to plank; next time the other hand.', views: ['side'] },
       { text: 'Try 4 reaches, 2 per side.', views: ['side'] },
     ],
@@ -264,8 +265,8 @@ export const LESSONS: Record<string, Lesson> = {
     steps: [
       { text: 'Stand on a chair or jump to the bar.', views: ['side'] },
       { text: 'Hold your chin at bar height, elbows tight to your ribs.', views: ['front'] },
-      { text: 'Lower slowly, over 3 s, when you tire.', views: ['side'] },
-      { text: 'Try a 5 s hold.', views: ['side'] },
+      { text: 'Lower slowly, over 3 s, when you tire.', views: ['diagonal'] },
+      { text: 'Try a 5 s hold.', views: ['diagonal'] },
     ],
   },
   'sprawl-burpee-blast': {
