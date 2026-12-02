@@ -50,6 +50,7 @@ class Figure:
                 c.objects.unlink(o)
             coll.objects.link(o)
         self.props = []
+        self.extra = []  # points to frame as well (a ghost pose); set per shot
         self._show_eyes()
         self.reset()
 
@@ -169,6 +170,7 @@ class Figure:
             pts = [p for p in pts if p.z >= above]
         else:
             pts += self.prop_points()  # frame the props too
+            pts += self.extra
         lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
         hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
         return lo, hi
@@ -188,6 +190,23 @@ def add_bar(fig, centre, half=0.45, radius=0.016):
     bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=2 * half, vertices=24,
                                         location=tuple(centre), rotation=(0, math.pi / 2, 0))
     return add_prop(fig, bpy.context.active_object)
+
+
+def add_chair(fig, seat_z, centre_y, centre_x=0.0, size=0.40):
+    """Plain chair for stepping up to the bar: seat, four legs, a back at the rear (+Y)."""
+    def box(cx, cy, cz, sx, sy, sz):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(cx, cy, cz))
+        ob = bpy.context.active_object
+        ob.scale = (sx, sy, sz)
+        return add_prop(fig, ob)
+    h, t, w = seat_z, 0.03, size
+    box(centre_x, centre_y, h - t / 2, w, w, t)
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            box(centre_x + dx * (w / 2 - t / 2), centre_y + dy * (w / 2 - t / 2), (h - t) / 2, t, t, h - t)
+    for dx in (-1, 1):
+        box(centre_x + dx * (w / 2 - t / 2), centre_y + w / 2 - t / 2, h + 0.20, t, t, 0.40)
+    box(centre_x, centre_y + w / 2 - t / 2, h + 0.38, w, t, 0.05)
 
 
 def add_rope(fig, points, radius=0.005):

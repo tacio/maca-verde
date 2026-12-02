@@ -296,11 +296,6 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     fixture: { history: STANDARD, today: TODAY },
     screen: 'lesson:downward-dog:4',
   },
-  'lesson-placeholder': {
-    description: 'A lesson not drawn yet (squat): labelled picture placeholder',
-    fixture: { history: STANDARD, today: TODAY },
-    screen: 'lesson:squat:1',
-  },
   'preview-basics': {
     description: 'Workout preview of a Basics workout during the curriculum, "Open lesson" under How?',
     fixture: { history: '.' + run(5) + 'T', today: TODAY, curriculum: true },

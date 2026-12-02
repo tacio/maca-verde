@@ -9,7 +9,7 @@ import math
 import bpy
 from mathutils import Vector
 
-from lib import ARM, LEG, NECK, SPINE, TOES, add_bar, add_rope, angle, side_bones, top_profile
+from lib import ARM, LEG, NECK, SPINE, TOES, add_bar, add_chair, add_rope, angle, side_bones, top_profile
 
 SIDES = (('L', 1), ('R', -1))  # bone suffix, sign of the figure's left (+X)
 
@@ -95,12 +95,12 @@ def _back_line(fig):
 
 def high_plank(fig):
     """Hands under shoulders, one straight line from head to heels."""
-    best = min((abs(_plank_at(fig, t / 4)), t / 4) for t in range(240, 360))
-    gap = _plank_at(fig, best[1])
+    theta = _cached('plank-theta', lambda: min((abs(_plank_at(fig, t / 4)), t / 4) for t in range(240, 360))[1])
+    gap = _plank_at(fig, theta)
     fig.ground()
     # Neck: the angle (towards the back, +Y in the body frame) that puts the
     # head on the back's outline, as a coach would cue "head in line".
-    lift = min((abs(_with_neck(fig, k / 20)['head']), k / 20) for k in range(0, 11))[1]
+    lift = _cached('plank-neck', lambda: min((abs(_with_neck(fig, k / 20)['head']), k / 20) for k in range(0, 11))[1])
     off = _with_neck(fig, lift)
     sh = fig.p('upperarm01.L')
     under = abs(fig.p('wrist.L').y - sh.y)
@@ -306,13 +306,15 @@ def dead_hang(fig):
 
 
 ROLL = [0.0]
+LIFT = [0.4, 0.8]  # boxer skip: thigh forward, shin back (of the lifted leg)
 
 # --- rope bounce -------------------------------------------------------------------
 
 
-def _rope(fig, hands, phase):
+def _rope(fig, hands, phase, ft=None):
     """Handles in the fists and the rope: `rest` behind the heels, `under` the feet, `overhead`."""
-    ft = (fig.p('foot.L') + fig.p('foot.R')) / 2
+    if ft is None:
+        ft = (fig.p('foot.L') + fig.p('foot.R')) / 2
     apex, mid = {
         'rest': (Vector((0, ft.y + 0.30, 0.012)), (0.3, ft.y + 0.12, 0.45)),
         'under': (Vector((0, ft.y - 0.02, 0.006)), (0.34, ft.y - 0.12, 0.5)),
@@ -328,13 +330,42 @@ def _rope(fig, hands, phase):
     add_rope(fig, [pts[0][0], pts[0][1], apex, pts[1][1], pts[1][0]])
 
 
-def _rope_pose(fig, phase, hop=0.0, roll=0.0):
+def _rope_pose(fig, phase, hop=0.0, roll=0.0, lift=None, knee=None, soft=False):
     fig.reset()
     feet = {s: fig.world_rot(f'foot.{s}') for s, _ in SIDES}
     for s, sx in SIDES:
-        fig.aim_chain(side_bones(fig, LEG, s), fig.body((sx * -0.08, 0, -1)))
+        if knee:  # high knees: `knee` side thigh forward (hip height), the other leg stands on the ball of the foot
+            if s == knee:
+                fig.aim_chain(side_bones(fig, LEG[:2], s), fig.body((sx * 0.03, -1, -0.05)))
+                fig.aim_chain(side_bones(fig, LEG[2:], s), fig.body((sx * 0.03, -0.25, -1)))
+            else:
+                fig.aim_chain(side_bones(fig, LEG, s), fig.body((sx * 0.03, 0, -1)))
+        elif lift:  # boxer skip: weight on one leg, the other knee a little bent, foot just off the floor
+            if s == lift:
+                fig.aim_chain(side_bones(fig, LEG[:2], s), fig.body((sx * 0.0, -LIFT[0], -1)))
+                fig.aim_chain(side_bones(fig, LEG[2:], s), fig.body((sx * 0.0, LIFT[1], -1)))
+            elif soft:  # landing leg: knee a little bent
+                fig.aim_chain(side_bones(fig, LEG[:2], s), fig.body((sx * -0.10, -0.2, -1)))
+                fig.aim_chain(side_bones(fig, LEG[2:], s), fig.body((sx * -0.10, 0.25, -1)))
+            else:
+                fig.aim_chain(side_bones(fig, LEG, s), fig.body((sx * -0.10, 0, -1)))
+        else:
+            fig.aim_chain(side_bones(fig, LEG, s), fig.body((sx * -0.08, 0, -1)))
         fig.keep_world_rotation(f'foot.{s}', feet[s])
-        if hop:  # balls of the feet
+        if knee:  # after keep_world_rotation, which would level the feet again
+            if s == knee:
+                fig.aim(f'foot.{s}', fig.body((0, -0.4, -1)))
+                for t in side_bones(fig, TOES, s):
+                    fig.aim(t, fig.body((0, -0.4, -1)))
+            else:
+                fig.aim(f'foot.{s}', fig.body((0, -0.5, -1)))
+                for t in side_bones(fig, TOES, s):
+                    fig.aim(t, fig.body((0, -1, 0)))
+        elif lift:
+            fig.aim(f'foot.{s}', fig.body((0, -0.45, -1)))
+            for t in side_bones(fig, TOES, s):
+                fig.aim(t, fig.body((0, -1, 0) if s != lift else (0, -0.5, -1)))
+        elif hop:  # balls of the feet
             fig.aim(f'foot.{s}', fig.body((0, -0.45, -1)))
             for t in side_bones(fig, TOES, s):
                 fig.aim(t, fig.body((0, -1, 0)))
@@ -354,7 +385,8 @@ def _rope_pose(fig, phase, hop=0.0, roll=0.0):
         fig.rig.location.z += hop
         fig.update()
     hands = [(fig.p(f'metacarpal3.{s}') + fig.p(f'metacarpal3.{s}', True)) / 2 for s, _ in SIDES]
-    _rope(fig, hands, phase)
+    stand = fig.p('foot.L' if knee == 'R' else 'foot.R') if knee else None
+    _rope(fig, hands, phase, stand)
 
 
 def _rope_checks(fig, hop):
@@ -865,9 +897,969 @@ def scap_pull(fig):
 SCAP = {}
 
 
+# --- boxer skip (front view) ---------------------------------------------------------
+
+def _boxer(fig, lifted, phase, soft=False):
+    _best_rope_roll(fig)
+    _rope_pose(fig, phase, roll=ROLL[0], lift=lifted, soft=soft)
+    stand_s = 'R' if lifted == 'L' else 'L'
+    toe_up = min(p.z for p in fig.points() if (p - fig.p(f'toe3-3.{lifted}', True)).length < 0.06)
+    out = _rope_checks(fig, 0)
+    out['lifted foot off the floor (cm)'] = (round(toe_up * 100, 1), 3.0 <= toe_up * 100 <= 11.0)
+    pelvis = (fig.p('upperleg01.L').x + fig.p('upperleg01.R').x) / 2
+    over = abs(pelvis - fig.p(f'foot.{stand_s}').x)
+    out['hips over the standing foot (cm off)'] = (round(over * 100, 1), over < 0.04)
+    low = min(p.z for p in fig.points())
+    out['standing foot on the floor (cm)'] = (round(low * 100, 3), abs(low) < 0.005)
+    head = (fig.p('head', True) - fig.p('head')).normalized()
+    tilt = math.degrees(head.angle(Vector((0, 0, 1))))
+    out['head tilt from vertical (°)'] = (round(tilt, 1), tilt < 12)
+    return out
+
+
+def boxer_l(fig):
+    """Weight on the right foot, left foot just off the floor; rope behind."""
+    return _boxer(fig, 'L', 'rest')
+
+
+def boxer_r(fig):
+    """Weight on the left foot, right foot just off the floor; rope behind."""
+    return _boxer(fig, 'R', 'rest')
+
+
+def boxer_l_rope(fig):
+    return _boxer(fig, 'L', 'under')
+
+
+def boxer_r_rope(fig):
+    return _boxer(fig, 'R', 'under')
+
+
+# --- rope high knees (burn) and speed sprint (tabata) -----------------------------------
+
+def rope_knees(fig):
+    """Rope high knees: far (right) knee to hip height, handles at the hips, chest up."""
+    _best_rope_roll(fig)
+    _rope_pose(fig, 'under', roll=ROLL[0], knee='R')
+    out = _rope_checks(fig, 0)
+    hip, knee = fig.p('upperleg01.R'), fig.p('lowerleg01.R')
+    dz = knee.z - hip.z
+    out['knee vs hip height (cm)'] = (round(dz * 100, 1), abs(dz) < 0.08)
+    st = angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L'))
+    out['standing leg straight (knee deg)'] = (round(st, 1), st > 165)
+    heel, toe = fig.p('foot.L').z, min(fig.p(f'toe3-3.{s}', True).z for s, _ in SIDES)
+    out['standing heel above toes (cm)'] = (round((heel - toe) * 100, 1), 3 < (heel - toe) * 100 < 14)
+    out['lifted foot clear of floor (cm)'] = (round((fig.p('foot.R').z - toe) * 100, 1), fig.p('foot.R').z - toe > 0.15)
+    trunk = math.degrees((fig.p('neck01') - fig.p('spine05')).angle(Vector((0, 0, 1))))
+    out['chest up: trunk lean (deg)'] = (round(trunk, 1), trunk < 8)
+    lean = (fig.p('neck01') - (fig.p('upperleg01.L') + fig.p('upperleg01.R')) / 2)
+    tilt = math.degrees(math.atan2(abs(lean.y), lean.z))
+    out['shoulders over hips (deg)'] = (round(tilt, 1), tilt < 8)
+    head = (fig.p('head', True) - fig.p('head')).normalized()
+    ht = math.degrees(head.angle(Vector((0, 0, 1))))
+    out['head tilt from vertical (deg)'] = (round(ht, 1), ht < 12)
+    return out
+
+
+def _sprint(fig, lifted, phase):
+    out = _boxer(fig, lifted, phase, soft=True)
+    sh = (fig.p('upperarm01.L').z + fig.p('upperarm01.R').z) / 2
+    neck = fig.p('neck01').z
+    drop = (neck - sh) * 100
+    out['shoulders down from the neck (cm)'] = (round(drop, 1), 3 < drop < 14)
+    trunk = math.degrees((fig.p('neck01') - fig.p('spine05')).angle(Vector((0, 0, 1))))
+    out['trunk upright, core braced (deg)'] = (round(trunk, 1), trunk < 8)
+    kn = angle(fig.p(f'upperleg01.{lifted}'), fig.p(f'lowerleg01.{lifted}'), fig.p(f'foot.{lifted}'))
+    st = 'R' if lifted == 'L' else 'L'
+    ks = angle(fig.p(f'upperleg01.{st}'), fig.p(f'lowerleg01.{st}'), fig.p(f'foot.{st}'))
+    out['landing leg soft: knee (deg)'] = (round(ks, 1), 150 < ks < 178)
+    return out
+
+
+def sprint_fast(fig):
+    """Boxer skip at speed: the rope passes overhead, hands stay at the hips."""
+    return _sprint(fig, 'L', 'overhead')
+
+
+def sprint_under(fig):
+    """Boxer skip: the rope passes under the standing foot."""
+    return _sprint(fig, 'R', 'under')
+
+
+# --- squat and sprawl -----------------------------------------------------------------
+
+def _squat(fig, lean, thigh, shin, arm, toes_out=0, stance=0.10, hands=False, head_level=True, flat_hand=False):
+    """Standing/squatting figure built in world space.
+
+    lean: trunk lean forward (°); thigh/shin: (y, z) world directions hip→knee, knee→ankle
+    (−y is forward); arm: world direction of the arms; toes_out: foot turn (°).
+    """
+    fig.reset()
+    feet = {s: fig.world_rot(f'foot.{s}') for s, _ in SIDES}
+    head = fig.world_rot('head')
+    fig.turn(lean)
+    up = fig.body((0, 0, 1))
+    fig.aim_chain(SPINE, up)
+    la = math.radians(lean)
+    fig.aim_chain(NECK + ['head'], Vector((0, -math.sin(la) * (0.5 if head_level else 1.0), math.cos(la))))
+    if head_level:
+        fig.keep_world_rotation('head', head)
+    for s, sx in SIDES:
+        for b in (f'clavicle.{s}', f'shoulder01.{s}'):
+            rest = (fig.p(b, True) - fig.p(b)).normalized()
+            fig.aim(b, (rest + up * 0.3).normalized())
+        fig.aim_chain(side_bones(fig, ARM, s), Vector((sx * 0.03, arm[0], arm[1])))
+        fig.aim(f'wrist.{s}', Vector((0, -1, -0.05)) if flat_hand else Vector((0, arm[0], arm[1])))
+        fig.aim_chain(side_bones(fig, LEG[:2], s), Vector((sx * stance, thigh[0], thigh[1])))
+        fig.aim_chain(side_bones(fig, LEG[2:], s), Vector((sx * stance * 0.6, shin[0], shin[1])))
+        rot = feet[s]
+        if toes_out:
+            from mathutils import Matrix
+            rot = Matrix.Rotation(math.radians(toes_out * sx), 3, 'Z') @ rot
+        fig.keep_world_rotation(f'foot.{s}', rot)
+    fig.ground()
+    fig.rig.location.y -= fig.p('foot.L').y  # feet stay where they are across the squat poses
+    fig.update()
+
+
+def _foot_contacts(fig):
+    """Lowest heel and toe heights (m) of the left foot: both ~0 when the foot is flat."""
+    ank = fig.p('foot.L')
+    toe = fig.p('toe3-3.L', True)
+    heel = min((q.z for q in fig.points() if abs(q.x - ank.x) < 0.05 and 0 < q.y - ank.y < 0.1), default=9)
+    return heel, _low_near(fig, toe, 0.05)
+
+
+def _squat_checks(fig):
+    out = {}
+    heel, toes = _foot_contacts(fig)
+    out['heel on the floor (cm)'] = (round(heel * 100, 1), heel < 0.015)
+    out['toes on the floor (cm)'] = (round(toes * 100, 1), toes < 0.015)
+    return out
+
+
+def squat_stance(fig):
+    """Feet shoulder-width, toes slightly out, standing tall, arms down."""
+    _squat(fig, 0, (0, -1), (0, -1), (-0.06, -1), toes_out=20)
+    ank = abs(fig.p('foot.L').x - fig.p('foot.R').x)
+    sh = abs(fig.p('upperarm01.L').x - fig.p('upperarm01.R').x)
+    v = fig.p('toe3-3.L', True) - fig.p('foot.L')
+    out_deg = math.degrees(math.atan2(v.x, -v.y))
+    return {
+        'feet width / shoulder width': (round(ank / sh, 2), 0.8 < ank / sh < 1.15),
+        'toes turned out (°)': (round(out_deg, 1), 8 < out_deg < 30),
+        'legs straight (knee °)': (round(angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')), 1),
+                                   angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')) > 170),
+    }
+
+
+def squat_top(fig):
+    """Standing, arms forward for balance (the squat's start and end)."""
+    _squat(fig, 0, (0, -1), (0, -1), (-1, 0.0), toes_out=10)
+    return {}
+
+
+def squat_bottom(fig):
+    """Hips back and down, thighs about parallel, chest up, knees over the toes, heels down."""
+    best = _CACHE.get('squat')
+    if not best:
+        for lean in (30, 38, 46):
+            for tz in (0.0, 0.1, 0.2):
+                for sy in [x / 10 for x in range(4, 13)]:
+                    _squat(fig, lean, (-1, tz), (sy, -1), (-1, 0.0), toes_out=10)
+                    ank, knee, hip = fig.p('foot.L'), fig.p('lowerleg01.L'), fig.p('upperleg01.L')
+                    toe = fig.p('toe3-3.L', True)
+                    pts = fig.points()
+                    com = sum(q.y for q in pts) / len(pts)
+                    heel, toes = _foot_contacts(fig)
+                    err = (2 * abs(com - (ank.y + toe.y) / 2) + abs(knee.y - toe.y - 0.04) + abs(hip.z - knee.z - 0.03)
+                           + 3 * (abs(heel) + abs(toes)))
+                    if best is None or err < best[0]:
+                        best = (err, lean, tz, sy)
+        _CACHE['squat'] = best
+    _, lean, tz, sy = best
+    _squat(fig, lean, (-1, tz), (sy, -1), (-1, 0.0), toes_out=10)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    thigh_dz = (hip - knee).z  # hip height above knee: ~0 = parallel
+    tr = (fig.p('neck01') - fig.p('spine05')).normalized()
+    lean_d = math.degrees(tr.angle(Vector((0, 0, 1))))
+    back = angle(fig.p('neck01'), fig.p('spine03'), fig.p('spine05'))
+    toe = fig.p('toe3-3.L', True)
+    out = _squat_checks(fig)
+    out['hips vs knees height (cm)'] = (round(thigh_dz * 100, 1), -0.03 < thigh_dz < 0.08)
+    out['hips back of the ankles (cm)'] = (round((hip.y - ank.y) * 100, 1), hip.y - ank.y > 0.05)
+    out['trunk lean from vertical (°)'] = (round(lean_d, 1), 20 < lean_d < 55)
+    out['back straight (spine °)'] = (round(back, 1), back > 160)
+    out['knee over toes: knee behind toe tip (cm)'] = (round((knee.y - toe.y) * 100, 1), 0 < (knee.y - toe.y) * 100 < 18)
+    hd = (fig.p('head', True) - fig.p('head')).normalized()
+    out['head tilt from vertical (°)'] = (round(math.degrees(hd.angle(Vector((0, 0, 1)))), 1),
+                                          math.degrees(hd.angle(Vector((0, 0, 1)))) < 25)
+    sh = fig.p('upperarm01.L').y - (ank.y + toe.y) / 2
+    out['shoulders vs midfoot (cm, + = behind)'] = (round(sh * 100, 1), abs(sh) < 0.25)
+    return out
+
+
+def squat_hands(fig):
+    """Sprawl start: deep squat, hands flat on the floor in front of the feet."""
+    best = _CACHE.get('squat-hands')
+    if not best:
+        for lean in range(40, 91, 5):
+            for tz in (0.25, 0.5):
+                for sy in [x / 10 for x in range(6, 17, 2)]:
+                    for ay in (-0.15,):
+                        _squat(fig, lean, (-1, tz), (sy, -1), (ay, -1), toes_out=0, head_level=False, flat_hand=True)
+                        hand = _low_near(fig, fig.p('wrist.L'), 0.1)
+                        heel, toes = _foot_contacts(fig)
+                        hip = fig.p('upperleg01.L')
+                        err = 3 * abs(hand - toes) + 3 * abs(heel - toes) + 0.2 * max(0, hip.z - 0.45)
+                        if best is None or err < best[0]:
+                            best = (err, lean, tz, sy, ay)
+        _CACHE['squat-hands'] = best
+    _, lean, tz, sy, ay = best
+    _squat(fig, lean, (-1, tz), (sy, -1), (ay, -1), toes_out=0, head_level=False, flat_hand=True)
+    fig.rig.location.y -= fig.p('wrist.L').y
+    fig.update()
+    hand = _low_near(fig, fig.p('wrist.L'), 0.1)
+    toe = _low_near(fig, fig.p('toe3-3.L', True), 0.05)
+    sh = fig.p('upperarm01.L')
+    el = angle(sh, fig.p('lowerarm01.L'), fig.p('wrist.L'))
+    ank = fig.p('foot.L')
+    out = {
+        'hands vs feet contact gap (cm)': (round((hand - toe) * 100, 1), abs(hand - toe) < 0.015),
+        'arms straight (elbow °)': (round(el, 1), el > 160),
+        'hips low (cm)': (round(fig.p('upperleg01.L').z * 100, 1), fig.p('upperleg01.L').z < 0.5),
+        'hands ahead of the ankles (cm)': (round((ank.y - fig.p('wrist.L').y) * 100, 1), ank.y - fig.p('wrist.L').y > 0.0),
+        'ankle height, heels may lift (cm)': (round(ank.z * 100, 1), ank.z < 0.12),
+    }
+    return out
+
+
+def sprawl_stand(fig):
+    """Sprawl end: standing upright, arms down, feet where the squat pose has them."""
+    squat_hands(fig)
+    fy = fig.p('foot.L').y
+    _squat(fig, 0, (0, -1), (0, -1), (-0.06, -1), toes_out=0)
+    fig.rig.location.y += fy - fig.p('foot.L').y
+    fig.update()
+    head = (fig.p('head', True) - fig.p('head')).normalized()
+    tilt = math.degrees(head.angle(Vector((0, 0, 1))))
+    knee = angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L'))
+    tr = (fig.p('neck01') - fig.p('spine05')).normalized()
+    lean = math.degrees(tr.angle(Vector((0, 0, 1))))
+    return {'head tilt from vertical (°)': (round(tilt, 1), tilt < 12),
+            'legs straight (knee °)': (round(knee, 1), knee > 170),
+            'trunk upright (°)': (round(lean, 1), lean < 8),
+            'feet on the floor (cm)': (round(min(q.z for q in fig.points()) * 100, 2), abs(min(q.z for q in fig.points())) < 0.005)}
+
+
+def _plank_at_hands(fig):
+    out = high_plank(fig)
+    fig.rig.location.y -= fig.p('wrist.L').y
+    fig.update()
+    out['hands stay at y=0 (cm)'] = (round(fig.p('wrist.L').y * 100, 1), abs(fig.p('wrist.L').y) < 0.01)
+    return out
+
+
+def plank_from(fig):
+    """The high plank, hands where the next pose keeps them."""
+    return _plank_at_hands(fig)
+
+
+# --- prone Y / T / W ---------------------------------------------------------------
+
+_CACHE_FILE = None
+
+
+def _cached(key, fn):
+    """Searched values kept between runs in art/out/pose-cache.json (delete it to re-search)."""
+    import json
+    import pathlib
+    path = pathlib.Path(__file__).resolve().parent / 'out' / 'pose-cache.json'
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        data = {}
+    if key not in data:
+        data[key] = fn()
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(data))
+    return data[key]
+
+
+def _horiz(sx, h, y, z):
+    return Vector((sx * h, y, z)).normalized()
+
+
+def _ytw_arms(fig, kind, k, lift_deg, roll):
+    """Aim both arms for Y / T / W; `k` slopes them down to the floor, `lift_deg` raises them."""
+    lift = math.tan(math.radians(lift_deg))
+    for s, sx in SIDES:
+        arm = side_bones(fig, ARM, s)
+        if kind == 'y':
+            d = _horiz(sx, 0.57, -0.82, -k + lift)
+        elif kind == 't':
+            d = _horiz(sx, 1.0, 0.0, -k + lift)
+        else:
+            d = _horiz(sx, 0.3, 0.95, -k + lift)
+        rest = (fig.p(f'clavicle.{s}', True) - fig.p(f'clavicle.{s}')).normalized()
+        if kind == 'y':  # shoulder blades follow arms raised overhead
+            for b in (f'clavicle.{s}', f'shoulder01.{s}'):
+                r = (fig.p(b, True) - fig.p(b)).normalized()
+                fig.aim(b, (r + d * 0.3).normalized())
+        if kind == 'w':
+            fig.aim_chain(arm[:2], d)
+            fig.roll(f'upperarm02.{s}', roll * (1 if s == 'L' else -1) / 3)  # twist before the elbow bends
+            f = _horiz(sx, 0.6, -0.8, lift * 1.3)
+            fig.aim_chain(arm[2:], f)
+            fig.aim(f'wrist.{s}', f)
+            for b in ('lowerarm01', 'lowerarm02'):
+                fig.roll(f'{b}.{s}', roll * (1 if s == 'L' else -1) / 3)
+            continue
+        else:
+            fig.aim_chain(arm, d)
+            fig.aim(f'wrist.{s}', d)
+        for b in ('upperarm02', 'lowerarm01', 'lowerarm02'):
+            fig.roll(f'{b}.{s}', roll * (1 if s == 'L' else -1) / 3)
+
+
+def _tuck(fig, a):
+    """Chin tucked: the neck flexes down so the forehead hangs just above the floor."""
+    fig.aim_chain(NECK + ['head'], Vector((0, -math.cos(math.radians(a)), -math.sin(math.radians(a)))))
+
+
+def _tucked_prone(fig):
+    """Body flat on the floor (grounded without the arms), chin tucked."""
+    _prone(fig, 0, 0.0, k=0.1)
+
+    def err(a):
+        _tuck(fig, a)
+        return abs(_head_gap(fig) - 1.5)
+
+    _tuck(fig, _cached('tuck', lambda: min(range(0, 41, 2), key=err)))
+
+
+def _ytw_body(fig, kind, k, lift_deg, roll):
+    _tucked_prone(fig)
+    _ytw_arms(fig, kind, k, lift_deg, roll)
+
+
+def _ytw_params(fig, kind):
+    """(slope k that puts the hands on the floor, roll that turns the thumbs up)."""
+    _PALM_SIGN[0] = _palm_sign(fig)
+    toward = {'y': Vector((-1, 0, 0)), 't': Vector((0, -1, 0)), 'w': Vector((-1, 0, 0))}[kind]
+
+    def find_k():
+        def gap(k):
+            _ytw_body(fig, kind, k / 100, 0, 0.0)
+            pts = [fig.p('lowerarm01.L')] if kind == 'w' else [fig.p('wrist.L')]
+            return sum(abs(p.z - 0.04) for p in pts)
+        return min(range(0, 120, 3), key=gap) / 100
+
+    def find_roll():
+        k = _cached(f'k-{kind}', find_k)
+
+        def err(r):
+            _ytw_body(fig, kind, k, 0, r)
+            return -(_palm(fig, 'L') * _PALM_SIGN[0]).dot(toward)
+        return min(range(-180, 181, 15), key=err)
+
+    k = _cached(f'k-{kind}', find_k)
+    return k, _cached(f'roll-{kind}', find_roll)
+
+
+def _head_gap(fig):
+    """Lowest point of the head (cm above the floor): the forehead rests just off it."""
+    hy = fig.p('head').y
+    return min(q.z for q in fig.points() if q.y < hy - 0.02 and abs(q.x) < 0.12) * 100
+
+
+def _ytw(fig, kind, lift_deg):
+    k, roll = _ytw_params(fig, kind)
+    _ytw_body(fig, kind, k, lift_deg, roll)
+    out = {}
+    wl = fig.p('wrist.L')
+    ang = lambda a, b, c: angle(fig.p(a, 'tail' in a), fig.p(b), fig.p(c))
+    tops = {s: fig.p(f'upperarm01.{s}') for s, _ in SIDES}
+    if kind != 'w':
+        el = angle(fig.p('upperarm01.L'), fig.p('lowerarm01.L'), fig.p('wrist.L'))
+        out['arm straight: elbow angle (°)'] = (round(el, 0), el > 168)
+        v = wl - tops['L']
+        spread = math.degrees(math.atan2(abs(v.x), abs(v.y)))
+        if kind == 'y':
+            out['Y: arms angle from the head line (°)'] = (round(spread, 0), 25 <= spread <= 45 and v.y < 0)
+        else:
+            out['T: arms square to the body (°)'] = (round(spread, 0), spread > 80)
+    else:
+        el = angle(fig.p('upperarm01.L'), fig.p('lowerarm01.L'), fig.p('wrist.L'))
+        out['W: elbows bent (°)'] = (round(el, 0), 50 <= el <= 100)
+        elb = fig.p('lowerarm01.L')
+        out['W: elbows by the ribs, x from spine (cm)'] = (round(elb.x * 100, 0), 18 <= elb.x * 100 <= 30)
+        out['W: hands ahead of the elbows (cm)'] = (round((elb.y - wl.y) * 100, 0), 12 < (elb.y - wl.y) * 100 < 30)
+    up = None
+    if kind != 'w':
+        up = _thumbs_up(fig)
+        palm = _palm(fig, 'L') * _PALM_SIGN[0]
+        out['thumb points at the ceiling (z)'] = (round(up, 2), up > 0.8)
+    hand = min(fig.p(f'wrist.{s}').z for s, _ in SIDES) * 100
+    hand_hi = max(fig.p(f'wrist.{s}').z for s, _ in SIDES) * 100
+    if lift_deg:
+        pts = fig.points()
+        out['hands lifted off the floor (cm)'] = (round(hand, 1), 5 <= hand <= 14)
+        out['both arms equally (cm diff)'] = (round(hand_hi - hand, 1), hand_hi - hand < 1)
+    else:
+        out['hands rest on the floor (cm)'] = (round(hand, 1), hand < 6)
+    ch = max(q.z for q in fig.points() if fig.p('spine03').y - 0.1 < q.y < fig.p('spine03').y + 0.1 and abs(q.x) < 0.12)
+    out['chest stays down: back top (cm)'] = (round(ch * 100, 1), True)
+    gap = _head_gap(fig)
+    out['forehead just off the floor (cm)'] = (round(gap, 1), -0.5 <= gap <= 4)
+    he = _elev(fig.p('head', True) - fig.p('head'))
+    out['head angled down at the floor (°)'] = (round(he, 1), -25 <= he <= -5)
+    return out
+
+
+def prone_rest(fig):
+    """Face down, forehead just off the floor, chin tucked, arms by the sides."""
+    _tucked_prone(fig)
+    gap = _head_gap(fig)
+    he = _elev(fig.p('head', True) - fig.p('head'))
+    pts = fig.points()
+    return {'forehead just off the floor (cm)': (round(gap, 1), -0.5 <= gap <= 4),
+            'head angled down at the floor (°)': (round(he, 1), -25 <= he <= -5),
+            'lowest point (cm)': (round(min(p.z for p in pts) * 100, 1), min(p.z for p in pts) > -0.01)}
+
+
+POSES_YTW = {'prone-rest': prone_rest}
+for _kind in 'ytw':
+    POSES_YTW[f'prone-{_kind}-flat'] = (lambda f, _k=_kind: _ytw(f, _k, 0))
+    POSES_YTW[f'prone-{_kind}-lift'] = (lambda f, _k=_kind: _ytw(f, _k, 8))
+
+
+# --- mountain climbers (side view, on the high plank) ---------------------------------
+
+def _rot_x(v, deg):
+    from mathutils import Matrix
+    return Matrix.Rotation(math.radians(deg), 3, 'X') @ v
+
+
+def _mc(fig, lifted, f, k, leg):
+    """The plank leg of `lifted` (world direction `leg`) flexed: thigh `f`° from the plank line, knee bent `k`°."""
+    s, sx = (('L', 1) if lifted == 'L' else ('R', -1))
+    thigh = _rot_x(leg, -f)  # +Y (behind) → −Z (down) → −Y (towards the head)
+    shin = _rot_x(thigh, k)
+    fig.aim_chain(side_bones(fig, LEG[:2], s), thigh)
+    fig.aim_chain(side_bones(fig, LEG[2:], s), shin)
+    fd = (shin + Vector((0, 0, -0.5))).normalized()  # foot relaxed, pointing on from the shin
+    fig.aim(f'foot.{s}', fd)
+    for t in side_bones(fig, TOES, s):
+        fig.aim(t, fd)
+
+
+def _mc_pose(fig, lifted):
+    key = f'mc4-{lifted}'
+    base = plank_from(fig)
+    hip0 = fig.p('upperleg01.L').z
+    s = lifted
+    floor = _low_near(fig, fig.p(f"toe3-3.{'R' if s == 'L' else 'L'}", True), 0.05)
+    leg0 = (fig.p(f'lowerleg01.{s}') - fig.p(f'upperleg01.{s}')).normalized()
+
+    def err(fk):
+        f, k = fk
+        _mc(fig, lifted, f, k, leg0)
+        knee, ank = fig.p(f'lowerleg01.{s}'), fig.p(f'foot.{s}')
+        hip = fig.p(f'upperleg01.{s}')
+        toe = _low_near(fig, fig.p(f'toe3-3.{s}', True), 0.12)
+        return abs(hip.y - knee.y - 0.33) * 2 + abs(toe - 0.11) * 3
+
+    f, k = _cached(key, lambda: min(((f, k) for f in range(100, 151, 5) for k in range(100, 171, 5)), key=err))
+    _mc(fig, lifted, f, k, leg0)
+    stay = 'R' if lifted == 'L' else 'L'
+    knee, ank = fig.p(f'lowerleg01.{s}'), fig.p(f'foot.{s}')
+    hip = fig.p(f'upperleg01.{s}')
+    out = dict(base)
+    out['hips stay low and level (cm change)'] = (round((fig.p('upperleg01.L').z - hip0) * 100, 1),
+                                                  abs(fig.p('upperleg01.L').z - hip0) < 0.02)
+    ang = angle(hip, knee, ank)
+    out['lifted knee bent (°)'] = (round(ang, 0), 25 <= ang <= 80)
+    toward = hip.y - knee.y
+    out['knee driven towards the chest (cm ahead of hip)'] = (round(toward * 100, 1), 12 <= toward * 100 <= 45)
+    leg = angle(fig.p(f'upperleg01.{stay}'), fig.p(f'lowerleg01.{stay}'), fig.p(f'foot.{stay}'))
+    out['other leg straight (knee °)'] = (round(leg, 1), leg > 165)
+    toe = _low_near(fig, fig.p(f'toe3-3.{stay}', True), 0.12)
+    out['standing foot unchanged (cm)'] = (round((toe - floor) * 100, 1), abs(toe - floor) < 0.01)
+    low = _low_near(fig, fig.p(f'toe3-3.{s}', True), 0.12)
+    out['lifted foot above the standing feet (cm)'] = (round((low - floor) * 100, 1), 0.02 < low - floor < 0.14)
+    wr = _low_near(fig, fig.p('wrist.L'), 0.12)
+    out['hands stay on the floor (cm)'] = (round(wr * 100, 1), wr < 0.025)
+    return out
+
+
+def mc_knee_l(fig):
+    """Left knee to the chest."""
+    return _mc_pose(fig, 'L')
+
+
+def mc_knee_r(fig):
+    """Right knee to the chest (the far leg from the side view)."""
+    return _mc_pose(fig, 'R')
+
+
+# --- hollow body (lying on the back, head towards -Y) ----------------------------------
+
+def _supine(fig, spine_lift, thigh, shin, foot, arm, rock=0.0, hips=0.0):
+    """On the back; world directions given as (y, z) with +y towards the feet.
+
+    spine_lift: degrees the (spine03, spine02, spine01, neck+head) rise off the floor;
+    rock: whole-body rotation (° about X, + = feet up, head down).
+    """
+    fig.reset()
+    fig.turn(-90 + rock, 0, 180)
+    R = lambda v: _rot_x(Vector(v), rock)
+    H = (0, -1, 0)
+
+    def tilt(deg):
+        a = math.radians(deg)
+        return R((0, -math.cos(a), math.sin(a)))
+
+    sl = spine_lift
+    fig.aim_chain(SPINE[:2], tilt(hips))
+    fig.aim('spine03', tilt(sl[0]))
+    fig.aim('spine02', tilt(sl[1]))
+    fig.aim('spine01', tilt(sl[2]))
+    fig.aim_chain(NECK + ['head'], tilt(sl[3]))
+    up = R((0, 0, 1))
+    for s, sx in SIDES:
+        sw = -sx  # the figure's left is -X once lying with its head at -Y
+        for b in (f'clavicle.{s}', f'shoulder01.{s}'):
+            rest = (fig.p(b, True) - fig.p(b)).normalized()
+            fig.aim(b, (rest + up * 0.15).normalized())
+        fig.aim_chain(side_bones(fig, LEG[:2], s), R((sw * 0.06, thigh[0], thigh[1])))
+        fig.aim_chain(side_bones(fig, LEG[2:], s), R((sw * 0.04, shin[0], shin[1])))
+        fig.aim(f'foot.{s}', R((0, foot[0], foot[1])))
+        for t in side_bones(fig, TOES, s):
+            fig.aim(t, R((0, foot[0], foot[1])))
+        d = R((sw * arm[0], arm[1], arm[2]))
+        fig.aim_chain(side_bones(fig, ARM, s), d)
+        fig.aim(f'wrist.{s}', d)
+    fig.ground()
+
+
+def _slice_low(fig, y, half=0.04):
+    return min((q.z for q in fig.points() if abs(q.y - y) < half and abs(q.x) < 0.12), default=float('nan'))
+
+
+def _hollow_checks(fig, flat_back=True):
+    out = {}
+    pts = fig.points()
+    back = _slice_low(fig, fig.p('spine04').y)
+    if flat_back:
+        out['lower back on the floor (cm gap)'] = (round(back * 100, 1), back < 0.04)
+    sh = fig.p('upperarm01.L').z
+    out['shoulders off the floor (cm)'] = (round(sh * 100 - 4, 1), sh > 0.09)
+    out['head clear of the floor (cm)'] = (round(_slice_low(fig, fig.p('head').y) * 100, 1),
+                                           _slice_low(fig, fig.p('head').y) > 0.05)
+    return out
+
+
+HOLLOW_LIFT = (6, 22, 36, 48)
+CAND = {}
+
+
+def _tuck_pose(fig, rock=0.0, hips=0.0):
+    _supine(fig, HOLLOW_LIFT, (0.0, 1.0), (1.0, 0.1), (0.7, -0.4), (0.18, 1.0, 0.25), rock=rock, hips=hips)
+
+
+def hollow_tuck(fig):
+    """Shoulders and feet up, knees over hips, shins level, arms forward, lower back flat."""
+    best = _cached('hollow-hips', lambda: min(range(-20, 21, 4), key=lambda h: (_tuck_pose(fig, hips=h),
+                                                              _slice_low(fig, fig.p('spine04').y))[1]))
+    _tuck_pose(fig, hips=best)
+    out = _hollow_checks(fig)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    over = abs(knee.y - hip.y)
+    out['knees over hips (cm off)'] = (round(over * 100, 1), over < 0.1)
+    out['knees bent (°)'] = (round(angle(hip, knee, ank), 0), 70 <= angle(hip, knee, ank) <= 115)
+    out['feet off the floor (cm)'] = (round(ank.z * 100, 1), ank.z > 0.2)
+    return out
+
+
+def _bent(fig, e, sh, hips, fs=0.08):
+    d1 = (math.cos(math.radians(e)), math.sin(math.radians(e)))
+    d2 = (math.cos(math.radians(sh)), -math.sin(math.radians(sh)))
+    _supine(fig, (0, 0, 0, 0), d1, d2, (-1.0, -fs), (0.2, 1.0, -0.12), hips=hips)
+
+
+def hollow_bent_feet(fig):
+    """Lying on the back, knees bent, feet flat on the floor, arms by the sides."""
+    hips = _cached('hollow-hips-bent', lambda: min(range(-20, 21, 4), key=lambda h: (
+        _bent(fig, 55, 60, h), _slice_low(fig, fig.p('spine04').y))[1]))
+
+    def err(es):
+        _bent(fig, es[0], es[1], hips, es[2])
+        ank, toe = fig.p('foot.L'), fig.p('toe3-3.L', True)
+        heel = min((q.z for q in fig.points() if abs(q.x - ank.x) < 0.05 and 0 < q.y - ank.y < 0.1), default=9)
+        toes = _low_near(fig, toe, 0.05)
+        k = angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), ank)
+        return abs(heel) + abs(toes) + (0 if 70 <= k <= 100 else 0.5)
+
+    e, sh, fs = _cached('hollow-bent2', lambda: min(((e, sh, fs) for e in range(45, 66, 5) for sh in range(35, 86, 10)
+                                                    for fs in (0.1, 0.25, 0.4, 0.55)), key=err))
+    _bent(fig, e, sh, hips, fs)
+    pts = fig.points()
+    back = _slice_low(fig, fig.p('spine04').y)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    toe = _low_near(fig, fig.p('toe3-3.L', True), 0.05)
+    sole = _low_near(fig, ank, 0.12)
+    return {'lower back near the floor (cm gap; natural arch)': (round(back * 100, 1), back < 0.05),
+            'knees bent (°)': (round(angle(hip, knee, ank), 0), 60 <= angle(hip, knee, ank) <= 105),
+            'foot on the floor (cm)': (round(sole * 100, 1), sole < 0.02),
+            'foot flat: toes (cm)': (round(toe * 100, 1), toe < 0.02),
+            'head on the floor (cm)': (round(_slice_low(fig, fig.p('head').y) * 100, 1), _slice_low(fig, fig.p('head').y) < 0.03)}
+
+
+def _hold_pose(fig, elev=25, rock=0.0, hips=0.0):
+    e = math.radians(elev)
+    d = (math.cos(e), math.sin(e))
+    _supine(fig, HOLLOW_LIFT, d, d, (d[0], d[1] - 0.45), (0.18, 1.0, 0.25), rock=rock, hips=hips)
+
+
+def hollow_hold(fig, rock=0.0):
+    """Legs straight and low, shoulders up, lower back flat: the banana."""
+    best = _cached('hollow-hips', lambda: 0)
+    _hold_pose(fig, rock=rock, hips=best)
+    out = _hollow_checks(fig, flat_back=rock == 0)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    k = angle(hip, knee, ank)
+    out['legs straight (knee °)'] = (round(k, 1), k > 168)
+    out['feet low: height (cm)'] = (round(ank.z * 100, 1), 0.2 < ank.z < 0.55)
+    arch = angle(fig.p('neck01'), fig.p('spine04'), ank)
+    out['banana: shoulders-hips-feet angle (°)'] = (round(arch, 0), 120 < arch < 165)
+    return out
+
+
+def hollow_rock_head(fig):
+    """Rocked towards the head: feet higher, shoulders lower."""
+    return hollow_hold(fig, rock=9)
+
+
+def hollow_rock_hips(fig):
+    """Rocked back towards the hips: shoulders higher, feet lower."""
+    return hollow_hold(fig, rock=-9)
+
+
+
+
+# --- hanging knees (door bar) ---------------------------------------------------------
+
+def _hang_ready(fig):
+    """Palm sign, forearm roll and bar height of the dead hang, kept between runs (the roll search is slow)."""
+    _PALM_SIGN[0] = _cached('hang-palm-sign', lambda: _palm_sign(fig))
+    ROLL[0] = _cached('hang-roll', lambda: (_best_roll(fig), ROLL[0])[1])
+    return _cached('hang-bar', lambda: (_hang(fig, True, roll=ROLL[0]), [_BAR['z'], _BAR['y']])[1])
+
+
+def _dead_fast(fig):
+    """dead_hang's figure without its searches (same result: ROLL and the bar come from the cache)."""
+    bz, by = _hang_ready(fig)
+    _BAR.update(z=bz, y=by)
+    _hang(fig, True, roll=ROLL[0], bar_z=bz)
+    head_rot = fig.world_rot('head')
+    fig.aim_chain(NECK, fig.body((0, 0.12, 1)))
+    fig.keep_world_rotation('head', head_rot)
+    return _hang_checks(fig)
+
+
+def _knee_raise(fig, f, k):
+    """Dead hang with the legs curled: thighs `f`° from hanging down (towards the chest), knees bent `k`°."""
+    out = _dead_fast(fig)
+    head0 = fig.p('head', True)
+    for s, sx in SIDES:
+        a, b = math.radians(f), math.radians(f - k)
+        fig.aim_chain(side_bones(fig, LEG[:2], s), fig.body((sx * 0.03, -math.sin(a), -math.cos(a))))
+        sd = fig.body((sx * 0.02, -math.sin(b), -math.cos(b)))
+        fig.aim_chain(side_bones(fig, LEG[2:], s), sd)
+        fd = (sd + fig.body((0, 0, -0.6))).normalized()  # foot relaxed, toes pointing down
+        fig.aim(f'foot.{s}', fd)
+        for t in side_bones(fig, TOES, s):
+            fig.aim(t, fd)
+    return out, head0
+
+
+def hang_knees_up(fig):
+    """Knees curled up and in front of the hips, thighs about level, body not swinging."""
+    _dead_fast(fig)
+    hip0, head_dead = fig.p('spine05').copy(), fig.p('head', True).copy()
+    f, k = _cached('hang-knees', lambda: min(((f, k) for f in range(85, 131, 5) for k in range(70, 131, 5)),
+                                              key=lambda fk: _knee_err(fig, *fk)))
+    out, _ = _knee_raise(fig, f, k)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    shin = (ank - knee).normalized()
+    res = {n: v for n, v in out.items() if n.startswith(('arm straight', 'palm', 'grip'))}
+    res['knees above the hips (cm)'] = (round((knee.z - hip.z) * 100, 1), -0.03 < knee.z - hip.z < 0.15)
+    res['knees ahead of the hips (cm)'] = (round((hip.y - knee.y) * 100, 1), 0.20 < hip.y - knee.y < 0.40)
+    res['knee bend (°)'] = (round(angle(hip, knee, ank), 0), 50 < angle(hip, knee, ank) < 120)
+    res['shin from vertical (°)'] = (round(math.degrees(shin.angle(Vector((0, 0, -1)))), 0),
+                                     math.degrees(shin.angle(Vector((0, 0, -1)))) < 35)
+    head_move = (fig.p('head', True) - head_dead).length
+    res['head still vs the hang (cm)'] = (round(head_move * 100, 1), head_move < 0.03)
+    sw = (fig.p('spine05') - hip0).length
+    res['hips swing vs the hang (cm)'] = (round(sw * 100, 1), sw < 0.06)
+    res['feet off the floor (cm)'] = (round(min(q.z for q in fig.points()) * 100, 1), min(q.z for q in fig.points()) > 0.1)
+    return res
+
+
+def _knee_err(fig, f, k):
+    _knee_raise(fig, f, k)
+    hip, knee, ank = fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L')
+    return abs(hip.y - knee.y - 0.30) * 2 + abs(knee.z - hip.z - 0.05) + abs(ank.y - knee.y) * 0.5
+
+
+# --- flexed-arm hang / isometric lock (door bar) -----------------------------------------
+
+def _chin_z(fig):
+    hm = (fig.p('head') + fig.p('head', True)) / 2
+    return min(q.z for q in fig.points() if (q - hm).length < 0.11 and q.y < hm.y - 0.03)
+
+
+def _lock(fig, a=38, on_chair=False, drop=0.0):
+    """Chin at bar height, elbows tucked to the ribs, hands overhand on the bar."""
+    bz, by = _hang_ready(fig)  # same bar as the dead hang
+    fig.reset()
+    feet = {s: fig.world_rot(f'foot.{s}') for s, _ in SIDES}
+    for s, sx in SIDES:
+        fig.aim_chain(side_bones(fig, LEG, s), fig.body((sx * 0.02, 0, -1)))
+        if on_chair:
+            fig.keep_world_rotation(f'foot.{s}', feet[s])
+        else:
+            fig.aim(f'foot.{s}', fig.body((0, -0.3, -1)))
+            for t in side_bones(fig, TOES, s):
+                fig.aim(t, fig.body((0, -0.4, -1)))
+        for b in (f'clavicle.{s}', f'shoulder01.{s}'):
+            rest = (fig.p(b, True) - fig.p(b)).normalized()
+            fig.aim(b, (rest + fig.body((0, 0, 1)) * 0.15).normalized())
+        for b in ('lowerarm01', 'lowerarm02'):
+            fig.roll(f'{b}.{s}', ROLL[0] * (1 if s == 'L' else -1) / 2)
+    head_rot = fig.world_rot('head')
+    fig.aim_chain(NECK, fig.body((0, 0.05, 1)))
+    fig.keep_world_rotation('head', head_rot)  # eyes stay level, neck long
+    fig.rig.location.z += bz - _chin_z(fig) - drop
+    fig.update()
+    add_bar(fig, Vector((0, by, bz)))
+
+    def arms(dy, a=a):
+        al = math.radians(a)
+        fig.rig.location.y = dy
+        fig.update()
+        err = 0
+        for s, sx in SIDES:
+            fig.aim_chain(side_bones(fig, ARM[:2], s), Vector((-sx * 0.12, -math.sin(al), -math.cos(al))))
+            e = fig.p(f'lowerarm01.{s}')
+            tgt = Vector((fig.p(f'upperarm01.{s}').x + sx * 0.05, by, bz - 0.03))
+            d = (tgt - e).normalized()
+            fig.aim_chain(side_bones(fig, ARM[2:], s), d)
+            fig.aim(f'wrist.{s}', d)
+            for kk in (1, 2, 3):
+                for ff in range(2, 6):
+                    nm = f'finger{ff}-{kk}.{s}'
+                    if nm in fig.rig.pose.bones:
+                        fig.aim(nm, fig.body((0, -1, 0.2 if kk == 1 else -0.8)))
+        return _grip_err(fig, bz, by)
+
+    a, dy = _cached(f'lock-a-dy-{drop}', lambda: min(((a, x / 100) for a in (range(15, 71, 5) if drop < 0.1 else range(60, 176, 10)) for x in range(-30, 31)),
+                                                      key=lambda ad: arms(ad[1], ad[0])))
+    arms(dy, a)
+    return bz, by
+
+
+def _grip_err(fig, bz, by):
+    g = sum(((fig.p(f'metacarpal3.{s}') + fig.p(f'metacarpal3.{s}', True)) / 2 for s, _ in SIDES), Vector()) / 2
+    return math.hypot(g.z + 0.03 - bz, g.y - by)
+
+
+def _lock_checks(fig, bz, by, chair=False):
+    out = {}
+    out['hands on the bar (cm off)'] = (round(_grip_err(fig, bz, by) * 100, 1), _grip_err(fig, bz, by) < 0.03)
+    c = _chin_z(fig)
+    if not chair:
+        out['chin vs bar height (cm)'] = (round((c - bz) * 100, 1), abs(c - bz) < 0.04)
+    for s in ('L',):
+        sh, el, wr = fig.p(f'upperarm01.{s}'), fig.p(f'lowerarm01.{s}'), fig.p(f'wrist.{s}')
+        ang = angle(sh, el, wr)
+        out['elbow bend (°)'] = (round(ang, 0), (ang > 100) if chair else (20 < ang < 90))
+        if not chair:
+            out['elbow below the shoulder (cm)'] = (round((sh.z - el.z) * 100, 1), sh.z - el.z > 0.10)
+        out['elbow beside the ribs, outside shoulder width (cm)'] = (
+            round((abs(el.x) - abs(sh.x)) * 100, 1), abs(el.x) - abs(sh.x) < 0.03)
+    head = (fig.p('head', True) - fig.p('head')).normalized()
+    tilt = math.degrees(head.angle(Vector((0, 0, 1))))
+    out['head tilt from vertical (°)'] = (round(tilt, 1), tilt < 18)
+    nk = angle(fig.p('head', True), fig.p('neck01'), fig.p('spine03'))
+    out['neck long, in line with the back (°)'] = (round(nk, 0), nk > 150)
+    ch = max(q.y for q in fig.points() if abs(q.z - (fig.p('spine01').z)) < 0.05 and abs(q.x) < 0.15)
+    if not chair:
+        out['chest to the bar (cm)'] = (round((ch - by) * 100, 1), abs(ch - by) < 0.25 and ch > by - 0.02)
+    return out
+
+
+def lock(fig):
+    """Flexed-arm hang: hanging with chin at bar height."""
+    bz, by = _lock(fig)
+    out = _lock_checks(fig, bz, by)
+    out['feet off the floor (cm)'] = (round(min(q.z for q in fig.points()) * 100, 1), min(q.z for q in fig.points()) > 0.3)
+    out['bar'] = (round(bz, 3), True)
+    return out
+
+
+def lock_chair(fig):
+    """Standing on a low chair (about 35 cm), hands on the bar, arms nearly straight, ready to pull up into the lock."""
+    bz, by = _lock(fig, on_chair=True, drop=0.38)
+    out = _lock_checks(fig, bz, by, chair=True)
+    low = min(q.z for q in fig.points())
+    ank = fig.p('foot.L')
+    add_chair(fig, low, ank.y + 0.02)
+    out['chair seat height (cm)'] = (round(low * 100, 1), 0.28 < low < 0.50)
+    return out
+
+
+# --- plank / dog reach ---------------------------------------------------------------------
+
+def dog_reach(fig):
+    """Downward dog, left hand swept back under the body towards the right ankle; the rest stays planted."""
+    dog(fig)
+    hand0 = fig.p('wrist.L').copy()
+    r0, f0 = _low_near(fig, fig.p('wrist.R'), 0.1), _toe_low(fig)
+    sh, ank = fig.p('upperarm01.L'), fig.p('foot.R')
+    d = (ank - sh).normalized()
+    fig.aim_chain(side_bones(fig, ARM, 'L'), d)
+    fig.aim('wrist.L', d)
+    for nm in [f'finger{f}-{k}.L' for f in range(1, 6) for k in (1, 2, 3)]:
+        if nm in fig.rig.pose.bones:
+            fig.aim(nm, d)
+    wr = fig.p('wrist.L')
+    near0, near1 = (hand0 - ank).length, (wr - ank).length
+    out = {}
+    out['reaching hand off the floor (cm)'] = (round(_low_near(fig, wr, 0.1) * 100, 1), _low_near(fig, wr, 0.1) > 0.12)
+    out['hand closer to the opposite ankle (cm)'] = (round((near0 - near1) * 100, 1), near0 - near1 > 0.25)
+    out['hand to the ankle (cm)'] = (round(near1 * 100, 1), near1 < 0.5)
+    out['hand crosses to the midline (cm from centre)'] = (round(wr.x * 100, 1), wr.x < 0.04)
+    el = angle(sh, fig.p('lowerarm01.L'), wr)
+    out['reaching arm straight (elbow °)'] = (round(el, 1), el > 165)
+    r = fig.p('wrist.R')
+    out['other hand stays planted (cm change)'] = (round((_low_near(fig, r, 0.1) - r0) * 100, 1), abs(_low_near(fig, r, 0.1) - r0) < 0.005)
+    out['feet stay planted (cm change)'] = (round((_toe_low(fig) - f0) * 100, 1), abs(_toe_low(fig) - f0) < 0.005)
+    out['head hangs below the shoulders (cm)'] = (round((sh.z - fig.p('head', True).z) * 100, 1), sh.z - fig.p('head', True).z > 0.05)
+    return out
+
+
+# --- sprawl burpee ---------------------------------------------------------------------------
+
+def _align_feet(fig):
+    """Feet where the squat-with-hands pose has them (so the sprawl poses line up in the picture)."""
+    squat_hands(fig)
+    return fig.p('foot.L').y
+
+
+def _overhead_clap(fig, tilt):
+    up = fig.body((0, 0, 1))
+    for s, sx in SIDES:
+        for b in (f'clavicle.{s}', f'shoulder01.{s}'):
+            rest = (fig.p(b, True) - fig.p(b)).normalized()
+            fig.aim(b, (rest + up * 0.8).normalized())
+        d = Vector((-sx * tilt, 0, 1))
+        fig.aim_chain(side_bones(fig, ARM, s), d)
+        fig.aim(f'wrist.{s}', d)
+
+
+def _jump_pose(fig, tilt, air=0.15):
+    fy = _align_feet(fig)
+    _squat(fig, 0, (0, -1), (0, -1), (0, 1))
+    _overhead_clap(fig, tilt)
+    for s, sx in SIDES:
+        fd = fig.body((0, -0.3, -1))  # toes pointing down
+        fig.aim(f'foot.{s}', fd)
+        for t in side_bones(fig, TOES, s):
+            fig.aim(t, fig.body((0, -0.5, -1)))
+    fig.ground()
+    fig.rig.location.z += air
+    fig.rig.location.y += fy - fig.p('foot.L').y
+    fig.update()
+
+
+def burpee_jump(fig):
+    """The jump: body long and upright in the air, feet off the floor, hands clapping overhead, head in line."""
+    tilt = _cached('clap-tilt', lambda: min((t / 100 for t in range(0, 60, 2)),
+                                           key=lambda t: (_jump_pose(fig, t), abs(fig.p('wrist.L').x - fig.p('wrist.R').x))[1]))
+    _jump_pose(fig, tilt)
+    gap = abs(fig.p('wrist.L').x - fig.p('wrist.R').x)
+    head = fig.p('head', True)
+    sh = fig.p('upperarm01.L')
+    el = angle(sh, fig.p('lowerarm01.L'), fig.p('wrist.L'))
+    knee = angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L'))
+    tr = (fig.p('neck01') - fig.p('spine05')).normalized()
+    lean = math.degrees(tr.angle(Vector((0, 0, 1))))
+    nk = angle(head, fig.p('neck01'), fig.p('spine03'))
+    air = min(q.z for q in fig.points())
+    return {
+        'hands meet overhead (cm apart)': (round(gap * 100, 1), gap < 0.08),
+        'hands above the head (cm)': (round((fig.p('wrist.L').z - head.z) * 100, 1), fig.p('wrist.L').z - head.z > 0.1),
+        'arms straight (elbow °)': (round(el, 1), el > 160),
+        'legs straight (knee °)': (round(knee, 1), knee > 170),
+        'trunk upright (°)': (round(lean, 1), lean < 8),
+        'head in line with the spine (°)': (round(nk, 0), nk > 160),
+        'feet off the floor (cm)': (round(air * 100, 1), 0.08 < air < 0.3),
+    }
+
+
+def _land_pose(fig, lean, ty, sy, air=0.0):
+    fy = _align_feet(fig)
+    _squat(fig, lean, (ty, -1), (sy, -1), (-0.35, -1), toes_out=0)
+    fig.rig.location.y += fy - fig.p('foot.L').y
+    fig.update()
+
+
+def burpee_land(fig):
+    """Soft landing: feet flat, knees and hips bent a little, chest forward, arms swinging down to the floor."""
+    best = _CACHE.get('land')
+    if not best:
+        for lean in (15, 25, 35):
+            for ty in (-0.3, -0.45, -0.6, -0.8):
+                for sy in [x / 10 for x in range(0, 8)]:
+                    _land_pose(fig, lean, ty, sy)
+                    ank, knee = fig.p('foot.L'), fig.p('lowerleg01.L')
+                    heel, toes = _foot_contacts(fig)
+                    pts = fig.points()
+                    com = sum(q.y for q in pts) / len(pts)
+                    kn = angle(fig.p('upperleg01.L'), knee, ank)
+                    err = 3 * (abs(heel) + abs(toes)) + 2 * abs(com - ank.y - 0.02) + abs(kn - 135) / 100
+                    if best is None or err < best[0]:
+                        best = (err, lean, ty, sy)
+        _CACHE['land'] = best
+    _, lean, ty, sy = best
+    _land_pose(fig, lean, ty, sy)
+    knee = angle(fig.p('upperleg01.L'), fig.p('lowerleg01.L'), fig.p('foot.L'))
+    tr = (fig.p('neck01') - fig.p('spine05')).normalized()
+    ln = math.degrees(tr.angle(Vector((0, 0, 1))))
+    back = angle(fig.p('neck01'), fig.p('spine03'), fig.p('spine05'))
+    nk = angle(fig.p('head', True), fig.p('neck01'), fig.p('spine03'))
+    out = _squat_checks(fig)
+    out['knees bent, soft (°)'] = (round(knee, 0), 105 < knee < 160)
+    out['trunk lean from vertical (°)'] = (round(ln, 1), 10 < ln < 45)
+    out['back straight (spine °)'] = (round(back, 1), back > 160)
+    out['head in line with the spine (°)'] = (round(nk, 0), nk > 150)
+    return out
+
+
 POSES = {'stand': stand, 'chin-tuck': chin_tuck, 'high-plank': high_plank,
          'jj-stand': jj_stand, 'jj-arms': jj_arms, 'jj-feet': jj_feet, 'jj-both': jj_both, 'jj-land': jj_land,
          'hang-passive': hang_passive, 'dead-hang': dead_hang,
          'rope-ready': rope_ready, 'rope-wrists': rope_wrists, 'rope-hop': rope_hop,
          'cobra-tuck': cobra_tuck, 'high-knees-up': high_knees_up, 'scap-start': scap_start, 'scap-pull': scap_pull, 'dog-all-fours': dog_all_fours, 'dog-tucked': dog_tucked, 'dog': dog,
+         'boxer-l': boxer_l, 'boxer-r': boxer_r, 'boxer-l-rope': boxer_l_rope, 'boxer-r-rope': boxer_r_rope,
+         'squat-stance': squat_stance, 'squat-top': squat_top, 'squat-bottom': squat_bottom, 'squat-hands': squat_hands,
+         'plank-from': plank_from, 'mc-knee-l': mc_knee_l, 'mc-knee-r': mc_knee_r,
+         'hollow-bent': hollow_bent_feet, 'hollow-tuck': hollow_tuck, 'hollow-hold': hollow_hold,
+         'hollow-rock-head': hollow_rock_head, 'hollow-rock-hips': hollow_rock_hips, 'sprawl-stand': sprawl_stand,
+         'dog-reach': dog_reach, 'burpee-jump': burpee_jump, 'burpee-land': burpee_land,
+         'hang-knees-up': hang_knees_up, 'lock': lock, 'lock-chair': lock_chair,
          'cobra-flat': cobra_flat, 'cobra-thumbs': cobra_thumbs, 'cobra-lift': cobra_lift}
+POSES.update(POSES_YTW)
+POSES.update({'rope-knees': rope_knees, 'sprint-fast': sprint_fast, 'sprint-under': sprint_under})
