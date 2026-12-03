@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, parseDate, type DayConfig } from '../time/daykeep';
 import { buildFixture } from '../dev/fixtures';
 import { dayStartUnix } from './plan';
-import { computeRecord, evaluateDay, evaluateItems, matchItems, planCycleProgress, recordStartDay, type DayLogs } from './record';
+import {
+  MAX_MOOD_COUNT,
+  MOOD_GAP_SINCE_UNIX,
+  computeRecord,
+  evaluateDay,
+  evaluateItems,
+  matchItems,
+  moodGapSeconds,
+  planCycleProgress,
+  recordStartDay,
+  spacedChecks,
+  type DayLogs,
+} from './record';
 import type { MoodCheck, PlanItem, RecordData, RestSession, WorkoutSession } from './types';
 
 const CFG = DEFAULT_CONFIG;
@@ -106,6 +118,35 @@ describe('evaluateItems', () => {
       lessons: [],
     });
     expect(extra.every((i) => i.satisfied)).toBe(true);
+  });
+});
+
+describe('mood spacing', () => {
+  const item: PlanItem = { id: 'm', kind: 'mood', count: 2 };
+  const at = (unix: number) => ({ ...mood(1), unix });
+  const gap = 0.2 * DEFAULT_CONFIG.dayLength;
+  const ev = (unixes: number[]) => evaluateItems([item], { ...noLogs(), moods: unixes.map(at) }, gap)[0];
+
+  it('counts checks only when ≥ 0.2 day after the last counted one', () => {
+    expect(ev([1000, 1060, 1120])).toMatchObject({ satisfied: false, current: 1, notBefore: 1000 + gap });
+    expect(ev([1000, 1000 + gap - 1])).toMatchObject({ satisfied: false, current: 1 });
+    expect(ev([1000 + gap, 1000])).toMatchObject({ satisfied: true, current: 2 });
+    expect(ev([1000 + gap, 1000]).notBefore).toBeUndefined();
+    // greedy from the earliest: an in-between extra doesn't push the next one back
+    expect(spacedChecks([0, 100, gap, gap + 100, 2 * gap], gap)).toEqual([0, gap, 2 * gap]);
+  });
+
+  it('applies to days starting at or after 2026-12-03 00:00 UTC; earlier days keep their status', () => {
+    expect(moodGapSeconds(14355, DEFAULT_CONFIG)).toBe(gap);
+    // DEFAULT_CONFIG: day 9833 starts exactly at the cutoff
+    expect(MOOD_GAP_SINCE_UNIX).toBe(Date.UTC(2026, 11, 3) / 1000);
+    expect(moodGapSeconds(9832, DEFAULT_CONFIG)).toBe(0);
+    expect(moodGapSeconds(9833, DEFAULT_CONFIG)).toBe(gap);
+    // a day already underway at the cutoff (03:00 UTC boundary) keeps the old counting
+    const utcMinus3 = { epoch: DEFAULT_CONFIG.epoch + 3 * 3600, dayLength: 86400 };
+    expect(moodGapSeconds(9832, utcMinus3)).toBe(0);
+    expect(moodGapSeconds(9833, utcMinus3)).toBe(gap);
+    expect(MAX_MOOD_COUNT).toBe(5);
   });
 });
 

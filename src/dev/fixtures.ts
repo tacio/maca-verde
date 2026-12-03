@@ -22,13 +22,15 @@
  *   the day before its first covered day (on time); the first approval is the
  *   onboarding one, made on the setup day.
  * - Logs of closed days are spread over the day's first 90%; today's logs
- *   happen before `now`.
+ *   happen before `now` (mood checks: MOOD_GAP_DAYS apart from .0500 × span,
+ *   so a done today needs `now` late enough for them).
  * - Justifications are written at .0100 of the next day.
  */
 
 import { DEFAULT_CONFIG, cycleOf, formatStamp, fromUnix, type DayConfig } from '../time/daykeep';
 import { cycleDays, dayStartUnix } from '../domain/plan';
 import { findRoutine, suggestDay } from '../domain/engine';
+import { MOOD_GAP_DAYS } from '../domain/record';
 import { knownBefore } from '../domain/curriculum';
 import { CURRICULUM } from '../data/lessons';
 import type { AppData, DayPlan, PlanItem, WorkoutItem, WorkoutRoutine, WorkoutSession } from '../domain/types';
@@ -141,7 +143,9 @@ function logAll(data: AppData, day: number, items: PlanItem[], span: number, cfg
         completedFull: true,
       });
     } else if (item.kind === 'mood') {
-      for (let i = 0; i < item.count; i++) addMood(data, day, i, at(0.1 + (0.3 * i) / item.count));
+      // Spaced as the rule needs (record.ts MOOD_GAP_DAYS), from early in the day.
+      const gap = Math.round(MOOD_GAP_DAYS * cfg.dayLength);
+      for (let i = 0; i < item.count; i++) addMood(data, day, i, at(0.05) + i * gap);
     } else if (item.kind === 'drill') {
       for (let i = 0; i < item.count; i++) {
         data.drills.push({
@@ -330,6 +334,13 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
       const latest = data.moods.reduce((a, b) => (b.unix > a.unix ? b : a));
       latest.valence = 'exhausted';
       latest.halt = { hungry: true, angry: false, lonely: false, tired: true };
+    },
+  },
+  'today-mood-wait': {
+    description: 'Today: only the second mood check left, counting from .2500 (checks spaced ≥ .2000)',
+    fixture: { history: since14340(run(15), 'P'), today: TODAY, nowFrac: 0.2 },
+    tweak: (data, f) => {
+      data.drills.push({ id: 'd-wait', unix: f.now - 600, drillType: 'high_hr_pause', heartRateState: 'resting', pauseSecondsAchieved: 5, impulseResisted: true });
     },
   },
   'today-recovery-done': {

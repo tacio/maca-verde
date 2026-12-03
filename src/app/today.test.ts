@@ -30,7 +30,7 @@ const since = (s: string) => '.' + 'D'.repeat(15 - (s.length - 1)) + s; // setup
 describe('todayPrimary', () => {
   const primary = (history: string, opts?: Parameters<typeof rec>[1]) => {
     const { f, r } = rec(history, opts);
-    return todayPrimary(r, f.data.cycles);
+    return todayPrimary(r, f.data.cycles, f.now);
   };
 
   it('warm-up and nothing planned', () => {
@@ -49,6 +49,20 @@ describe('todayPrimary', () => {
     expect(mid.kind === 'item' && mid.progress.item.kind).toBe('mood');
   });
 
+  it('a mood check waiting for its spacing is never primary; alone, Today waits for it', () => {
+    // 'P' at .2000: workout and the first mood check (at .0500) done; the second counts from .2500
+    const { f, r } = rec(since('P'), { nowFrac: 0.2 });
+    const first = f.data.moods.find((m) => m.id === `m-${T}-0`)!.unix;
+    const p = todayPrimary(r, f.data.cycles, f.now);
+    expect(p.kind === 'item' && p.progress.item.kind).toBe('drill');
+    const drilled = { ...f.data, drills: [...f.data.drills, { id: 'd', unix: f.now - 60, drillType: 'high_hr_pause' as const, heartRateState: 'resting' as const, pauseSecondsAchieved: 5, impulseResisted: true }] };
+    const r2 = computeRecord(drilled, f.now, cfg);
+    expect(todayPrimary(r2, f.data.cycles, f.now)).toMatchObject({ kind: 'wait', at: first + 0.2 * cfg.dayLength });
+    const later = first + 0.2 * cfg.dayLength;
+    const p3 = todayPrimary(computeRecord(drilled, later, cfg), f.data.cycles, later);
+    expect(p3.kind === 'item' && p3.progress.item.kind).toBe('mood');
+  });
+
   it("a cycle's last day ends with planning the next cycle, an item of the day", () => {
     expect(primary(since('D'))).toEqual({ kind: 'done' });
     // 14359's own items done; cycle 1436 isn't approved: planning it is the last item
@@ -65,7 +79,7 @@ describe('todayPrimary', () => {
     const cycles = f.data.cycles.filter((c) => c.cycle !== 1436);
     const plans = f.data.plans.filter((p) => p.day < 14360);
     const late = computeRecord({ ...f.data, cycles, plans }, f.now, cfg);
-    expect(todayPrimary({ ...late, pendingJustifications: [] }, cycles)).toEqual({ kind: 'no-plan', late: { cycle: 1436, days: 9 } });
+    expect(todayPrimary({ ...late, pendingJustifications: [] }, cycles, f.now)).toEqual({ kind: 'no-plan', late: { cycle: 1436, days: 9 } });
     expect(r.todayEval.planned).toBe(true);
   });
 

@@ -55,7 +55,7 @@ unplanned ───────────────────────�
 - **Done**: every plan item satisfied before N+1.0000.
   - Workout item: a logged session of that routine whose actuals meet every target set on the item (total time, rounds, hang seconds, rope turns). A day may hold several workout items, each satisfied by its own session. A session ended early never satisfies an item; a later attempt must be the full session again.
   - Rest item: a timed rest practice (e.g. meditation, silence) of at least the planned duration, run with the rest timer.
-  - Mood item: ≥ *n* mood checks logged during day N.
+  - Mood item: ≥ *n* mood checks logged during day N, each counted one at least .2000 after the previous counted one (so a day holds at most 5). Checks in between are extras. Until the next one can count, the item isn't primary; when it's all that's left, the primary waits: "Next check-in at .6200" (days starting at or after 2026-12-03 00:00 UTC; earlier days keep their status).
   - Drill item: ≥ *n* drills logged during day N.
   - Learn item (≤ 1 per day, P14): the lesson for that exercise completed during day N.
 - **Learned before used (P14).** A workout item on day N may only hold exercises whose lesson is planned on a day before N (or was logged before N.0000). The cycle editor refuses to approve a day that breaks this.

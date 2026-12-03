@@ -68,10 +68,17 @@ export function progressText(p: ItemProgress, cfg: DayConfig, custom: WorkoutRou
   return itemText(item, cfg, custom);
 }
 
-/** The next item to do: a due lesson (P14), else the first undone workout, else the first undone item. */
-export function nextItem(items: ItemProgress[]): ItemProgress | undefined {
-  const undone = (kind: PlanItem['kind']) => items.find((p) => !p.satisfied && p.item.kind === kind);
-  return undone('learn') ?? undone('workout') ?? items.find((p) => !p.satisfied);
+/** An undone item that can't progress yet: a mood check before its spacing allows (record.ts). */
+export const isWaiting = (p: ItemProgress, now: number): boolean => !p.satisfied && p.notBefore !== undefined && p.notBefore > now;
+
+/**
+ * The next item to do: a due lesson (P14), else the first undone workout, else
+ * the first undone item. Items still waiting at `now` are skipped.
+ */
+export function nextItem(items: ItemProgress[], now = -Infinity): ItemProgress | undefined {
+  const ready = items.filter((p) => !p.satisfied && !isWaiting(p, now));
+  const undone = (kind: PlanItem['kind']) => ready.find((p) => p.item.kind === kind);
+  return undone('learn') ?? undone('workout') ?? ready[0];
 }
 
 /** Primary action label for an item: "Start Tabata", "Log a mood check"… */

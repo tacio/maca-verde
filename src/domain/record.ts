@@ -7,6 +7,9 @@
  * - The record starts at the first planned day.
  * - A closed day (N+1.0000 ≤ now) is done or missed; today is done as soon as
  *   every item is satisfied.
+ * - Mood checks count toward a mood item only when spaced at least
+ *   MOOD_GAP_DAYS apart (from MOOD_GAP_SINCE_UNIX on), so planned checks
+ *   can't all be done in a row; checks in between are extras.
  * - A cycle's last day (10c+9) also requires approving cycle c+1 before the
  *   day ends: a derived plan-cycle item, last in the list (from
  *   PLAN_CYCLE_SINCE_UNIX on).
@@ -47,6 +50,8 @@ export interface ItemProgress {
   current: number;
   /** 1 for workouts, rests and lessons, `count` for mood and drill items. */
   required: number;
+  /** Mood items: the next check counts only from this moment (unix), MOOD_GAP_DAYS after the last counted one. */
+  notBefore?: number;
 }
 
 export interface DayEvaluation {
@@ -69,6 +74,32 @@ export interface DayLogs {
   moods: MoodCheck[];
   drills: DrillLog[];
   lessons: LessonLog[];
+}
+
+/* --- mood spacing -------------------------------------------------------- */
+
+/** Mood checks count toward the day only when at least this fraction of a day apart. */
+export const MOOD_GAP_DAYS = 0.2;
+/** The most mood checks a day can hold at that spacing. */
+export const MAX_MOOD_COUNT = Math.floor(1 / MOOD_GAP_DAYS + 1e-9);
+/**
+ * The spacing rule applies to days starting at or after 2026-12-03 00:00 UTC;
+ * earlier days (including one already underway then) keep the old counting.
+ */
+export const MOOD_GAP_SINCE_UNIX = 1796256000;
+
+/** Seconds between counted mood checks on `day` (0 before the rule). */
+export function moodGapSeconds(day: number, cfg: DayConfig): number {
+  return dayStartUnix(day, cfg) < MOOD_GAP_SINCE_UNIX ? 0 : Math.round(MOOD_GAP_DAYS * cfg.dayLength);
+}
+
+/** Checks that count, greedily from the earliest, each ≥ `gap` s after the last counted one. */
+export function spacedChecks(unixes: number[], gap: number): number[] {
+  const counted: number[] = [];
+  for (const u of [...unixes].sort((a, b) => a - b)) {
+    if (counted.length === 0 || u - counted[counted.length - 1] >= gap) counted.push(u);
+  }
+  return counted;
 }
 
 /* --- matching ----------------------------------------------------------- */
@@ -115,8 +146,11 @@ export function matchItems<I, L>(items: I[], logs: L[], fits: (log: L, item: I) 
   return itemLog;
 }
 
-/** Progress of each plan item given the logs of its day. Extra logs never hurt. */
-export function evaluateItems(items: PlanItem[], logs: DayLogs): ItemProgress[] {
+/**
+ * Progress of each plan item given the logs of its day. Extra logs never hurt.
+ * `moodGap`: seconds required between counted mood checks (moodGapSeconds).
+ */
+export function evaluateItems(items: PlanItem[], logs: DayLogs, moodGap = 0): ItemProgress[] {
   const workouts = items.filter((i): i is WorkoutItem => i.kind === 'workout');
   const rests = items.filter((i): i is RestItem => i.kind === 'rest');
   const wMatch = matchItems(workouts, logs.sessions, sessionSatisfies);
@@ -131,8 +165,12 @@ export function evaluateItems(items: PlanItem[], logs: DayLogs): ItemProgress[] 
         const ok = rMatch[rests.indexOf(item)] !== -1;
         return { item, satisfied: ok, current: ok ? 1 : 0, required: 1 };
       }
-      case 'mood':
-        return { item, satisfied: logs.moods.length >= item.count, current: logs.moods.length, required: item.count };
+      case 'mood': {
+        const counted = spacedChecks(logs.moods.map((m) => m.unix), moodGap);
+        const p: ItemProgress = { item, satisfied: counted.length >= item.count, current: counted.length, required: item.count };
+        if (!p.satisfied && counted.length > 0 && moodGap > 0) p.notBefore = counted[counted.length - 1] + moodGap;
+        return p;
+      }
       case 'drill':
         return { item, satisfied: logs.drills.length >= item.count, current: logs.drills.length, required: item.count };
       case 'learn': {
@@ -229,7 +267,7 @@ function evaluateWith(
 ): DayEvaluation {
   const planned = isDayPlanned(day, data.cycles, data.plans, cfg);
   const plan = findPlan(data.plans, day);
-  const items = plan ? evaluateItems(plan.items, index.logsOf(day)) : [];
+  const items = plan ? evaluateItems(plan.items, index.logsOf(day), moodGapSeconds(day, cfg)) : [];
   const planCycle = items.length > 0 ? planCycleProgress(day, data.cycles, cfg) : null;
   if (planCycle) items.push(planCycle);
   const satisfiedCount = items.filter((i) => i.satisfied).length;

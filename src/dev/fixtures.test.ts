@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, fromUnix, parseDate, parseStamp, toUnix, type DayConfig } from '../time/daykeep';
-import { approvalFor, isOnTime } from '../domain/plan';
+import { approvalFor, dayStartUnix, isOnTime } from '../domain/plan';
 import { computeRecord, type RecordSummary } from '../domain/record';
 import { loadData, memoryStorage } from '../storage/store';
 import { FIXTURE_SCENARIOS, buildFixture, buildScenarioFixture } from './fixtures';
@@ -71,6 +71,12 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
     expect(r.streak).toBe(16);
   },
   halt: (r) => expect(r.todayEval.status).toBe('today'),
+  'today-mood-wait': (r) => {
+    const undone = r.todayEval.items.filter((p) => !p.satisfied);
+    expect(undone).toHaveLength(1);
+    expect(undone[0]).toMatchObject({ item: { kind: 'mood' }, current: 1, required: 2 });
+    expect(undone[0].notBefore).toBeGreaterThan(dayStartUnix(r.today, DEFAULT_CONFIG) + 0.2 * DEFAULT_CONFIG.dayLength);
+  },
   'today-recovery-done': (r) => {
     expect(r).toMatchObject({ isRecoveryDay: true, pendingJustifications: [] });
     expect(r.todayEval.status).toBe('done');

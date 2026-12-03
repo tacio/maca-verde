@@ -25,7 +25,7 @@ import type {
 } from '../domain/types';
 import { formatAverage } from '../ui/StatsBlock';
 import { exerciseName } from '../workout/exerciseCues';
-import { nextItem, routineName } from './view';
+import { isWaiting, nextItem, routineName } from './view';
 
 /* --- primary action (J4) -------------------------------------------------- */
 
@@ -49,6 +49,8 @@ export type TodayPrimary =
   | { kind: 'no-plan'; late?: { cycle: number; days: number } }
   /** The next undone item (workouts first; planning the next cycle comes last). */
   | { kind: 'item'; progress: ItemProgress }
+  /** Only a spaced mood check is left; it counts from `at` (unix). */
+  | { kind: 'wait'; progress: ItemProgress; at: number }
   /** Today is done; nothing else is due. */
   | { kind: 'done' };
 
@@ -62,9 +64,10 @@ export function nextCycleDue(cycles: AppData['cycles'], today: number, now: numb
 /**
  * Today's one primary action, in the order of 02-workflows J4: a pending
  * justification blocks everything; then the next undone item (on a cycle's
- * last day that ends with approving the next cycle); else "day done".
+ * last day that ends with approving the next cycle); a mood check still
+ * waiting for its spacing comes only when nothing else is left; else "day done".
  */
-export function todayPrimary(record: RecordSummary, cycles: AppData['cycles']): TodayPrimary {
+export function todayPrimary(record: RecordSummary, cycles: AppData['cycles'], now: number): TodayPrimary {
   const start = record.recordStartDay;
   if (start === null) return { kind: 'unplanned' };
   if (record.today < start) return { kind: 'warmup', start };
@@ -75,8 +78,10 @@ export function todayPrimary(record: RecordSummary, cycles: AppData['cycles']): 
     const days = cycle * 10 + 9 - record.today;
     return !approvalFor(cycles, cycle) && days > 0 ? { kind: 'no-plan', late: { cycle, days } } : { kind: 'no-plan' };
   }
-  const next = nextItem(t.items);
+  const next = nextItem(t.items, now);
   if (next) return { kind: 'item', progress: next };
+  const waiting = t.items.find((p) => isWaiting(p, now));
+  if (waiting) return { kind: 'wait', progress: waiting, at: waiting.notBefore! };
   return { kind: 'done' };
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, BarChart3, CalendarPlus, Check, ChevronRight, GraduationCap, PenLine, Play, Smile, Sparkles, Sprout, Sunrise, TriangleAlert } from 'lucide-react';
-import { formatDuration, shortDay } from '../../time/daykeep';
+import { BadgeCheck, BarChart3, CalendarPlus, Check, ChevronRight, Clock, GraduationCap, PenLine, Play, Smile, Sparkles, Sprout, Sunrise, TriangleAlert } from 'lucide-react';
+import { formatDuration, formatTimeOfDay, fromUnix, shortDay } from '../../time/daykeep';
+import { dayStartUnix } from '../../domain/plan';
 import { Button } from '../../ui/Button';
 import { DayHeader } from '../../ui/DayHeader';
 import { EmptyState } from '../../ui/EmptyState';
@@ -13,7 +14,7 @@ import { useApp } from '../AppContext';
 import { Moment } from '../Moment';
 import { useNav } from '../nav';
 import { CYCLE_NOTICE_DAYS, haltLine, itemFlow, nextCycleDue, primaryText, recoveryLine, todayPrimary } from '../today';
-import { DAY_DONE_TITLE, cleanCycleDue, cycleRowMeta, dayDoneKind, progressText } from '../view';
+import { DAY_DONE_TITLE, cleanCycleDue, cycleRowMeta, dayDoneKind, isWaiting, progressText } from '../view';
 import { cycleRange } from './CycleEditor';
 import { TabScreen } from './TabScreen';
 import { WorkoutPreview } from './WorkoutPreview';
@@ -36,7 +37,7 @@ export function TodayScreen({ preview }: { preview?: string }) {
   const today = record.today;
   const t = record.todayEval;
   const custom = data.routines;
-  const primary = todayPrimary(record, data.cycles);
+  const primary = todayPrimary(record, data.cycles, now);
   const allDone = t.status === 'done';
 
   // Frozen at mount: what changed since Today was last on screen.
@@ -172,6 +173,17 @@ export function TodayScreen({ preview }: { preview?: string }) {
   const showCycleRow = !planCycleToday && due !== null && due.in <= CYCLE_NOTICE_DAYS * cfg.dayLength;
   const previewItem = preview ? t.items.find((p) => p.item.id === preview && p.item.kind === 'workout') : undefined;
 
+  // A spaced mood check counts from its moment; past the day's end it can't fit today.
+  const countsFrom = (at: number) => (at < dayStartUnix(today + 1, cfg) ? formatTimeOfDay(fromUnix(at, cfg), cfg) : null);
+  const moodWaiting = t.items.some((p) => p.item.kind === 'mood' && isWaiting(p, now));
+  const rowMeta = (p: ItemProgress) => {
+    if (isWaiting(p, now)) {
+      const at = countsFrom(p.notBefore!);
+      return at ? `Next counts from ${at}` : "Next one won't fit today";
+    }
+    return p.item.kind === 'workout' && !p.satisfied && data.settings.anchor ? data.settings.anchor : undefined;
+  };
+
   const openItem = (p: ItemProgress) => open(p.item.kind === 'workout' ? `preview:${p.item.id}` : itemFlow(p.item));
 
   let action;
@@ -183,8 +195,14 @@ export function TodayScreen({ preview }: { preview?: string }) {
         {primaryText(primary.progress.item, cfg, data.sessions, custom)}
       </Button>
     );
-  }
-  else
+  } else if (primary.kind === 'wait') {
+    const at = countsFrom(primary.at);
+    action = (
+      <Button variant="primary" full icon={Clock} disabled>
+        {at ? `Next check-in at ${at}` : "Next check-in won't fit today"}
+      </Button>
+    );
+  } else
     action = (
       <Button variant="primary" full icon={BarChart3} onClick={() => setTab('progress')}>
         See progress
@@ -227,7 +245,7 @@ export function TodayScreen({ preview }: { preview?: string }) {
                   </span>
                 }
                 title={progressText(p, cfg, custom)}
-                meta={p.item.kind === 'workout' && !p.satisfied && data.settings.anchor ? data.settings.anchor : undefined}
+                meta={rowMeta(p)}
                 muted={p.satisfied}
                 trailing={<ChevronRight aria-hidden size={18} />}
                 onClick={() => openItem(p)}
@@ -260,7 +278,7 @@ export function TodayScreen({ preview }: { preview?: string }) {
           )}
           {!moodIsPrimary && (
             <Button variant="quiet" icon={Smile} className="self-start" onClick={() => open('mood')}>
-              {allDone ? 'Extra mood check' : 'Mood check now'}
+              {allDone || moodWaiting ? 'Extra mood check' : 'Mood check now'}
             </Button>
           )}
         </div>

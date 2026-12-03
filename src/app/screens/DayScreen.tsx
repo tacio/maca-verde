@@ -6,6 +6,7 @@ import { basicsId, curriculumComplete, knownBefore, knownPrefix, nextLesson, unk
 import { exerciseName } from '../../workout/exerciseCues';
 import { approvalFor, canEditDay, dayStartUnix, findPlan, saveDayPlan } from '../../domain/plan';
 import type { TargetMetric } from '../../domain/types';
+import { MAX_MOOD_COUNT } from '../../domain/record';
 import { nowUnix } from '../../time/clock';
 import { formatSeconds } from '../../time/seconds';
 import { cycleOf, formatDuration, shortDay } from '../../time/daykeep';
@@ -231,7 +232,7 @@ export function DraftEditor({
           label="Mood checks"
           value={draft.mood}
           min={0}
-          max={10}
+          max={MAX_MOOD_COUNT}
           hint={draft.mood === 0 ? 'Not planned' : undefined}
           onChange={(mood) => setDraft((d) => ({ ...d, mood }))}
         />

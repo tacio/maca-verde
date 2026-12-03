@@ -71,6 +71,12 @@ describe('next item', () => {
     expect(nextItem([p(mood, false), p(tabata, true), p(drill, false)])?.item).toBe(mood);
     expect(nextItem([p(tabata, true)])).toBeUndefined();
   });
+  it('skips a mood check still waiting for its spacing', () => {
+    const waiting: ItemProgress = { item: mood, satisfied: false, current: 1, required: 2, notBefore: 100 };
+    expect(nextItem([waiting, p(drill, false)], 99)?.item).toBe(drill);
+    expect(nextItem([waiting, p(drill, true)], 99)).toBeUndefined();
+    expect(nextItem([waiting, p(drill, false)], 100)?.item).toBe(mood);
+  });
   it('puts a due lesson first (P14)', () => {
     const learn: PlanItem = { id: 'l', kind: 'learn', skillId: 'downward-dog' };
     expect(nextItem([p(tabata, false), p(learn, false)])?.item).toBe(learn);
