@@ -109,7 +109,7 @@ export function HistoryDayScreen({ day }: { day: number }) {
         <Lines title="Workouts" icon={Dumbbell} lines={d.sessions} />
         <Lines title="Rest" icon={Leaf} lines={d.rests} />
         <Lines title="Mood checks" icon={Smile} lines={d.moods} />
-        <Lines title="Pause drills" icon={Wind} lines={d.drills} />
+        <Lines title="Manobra drills" icon={Wind} lines={d.drills} />
       </div>
     </FullScreen>
   );

@@ -56,7 +56,7 @@ export function WorkoutLogScreen({ itemId, simulate }: { itemId: string; simulat
 /**
  * Post-workout log (J4, P11): time and rounds come from the timer; effort and
  * neck are one tap each on a 0–1 strip, unset until tapped (no anchoring). Rope turns / hang seconds only
- * when the item targets them, pre-filled from the timer. If a pause drill is
+ * when the item targets them, pre-filled from the timer. If a Manobra drill is
  * still due today, a quiet link saves and goes straight to it (from Freeze).
  */
 function WorkoutLog({ item, result }: { item: WorkoutItem; result: WorkoutResult }) {
@@ -103,7 +103,7 @@ function WorkoutLog({ item, result }: { item: WorkoutItem; result: WorkoutResult
           </Button>
           {drillDue && (
             <Button variant="quiet" full disabled={!valid} onClick={() => save('drill')}>
-              Pulse is up — pause drill now?
+              Pulse is up — Manobra drill now?
               <ArrowRight aria-hidden size={18} className="ml-1 inline align-[-3px]" />
             </Button>
           )}

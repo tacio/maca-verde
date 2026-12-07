@@ -122,7 +122,7 @@ export default function Gallery() {
               <ListRow leading={<StatusGlyph status="todo" />} title="Tabata · 2 rounds" meta="After coffee" />
             </li>
             <li>
-              <ListRow leading={<StatusGlyph status="locked" />} title="Pause drill" meta="Locked for today" />
+              <ListRow leading={<StatusGlyph status="locked" />} title="Manobra drill" meta="Locked for today" />
             </li>
             <li>
               <ListRow leading={<StatusGlyph status="current" />} title="Today" highlight />

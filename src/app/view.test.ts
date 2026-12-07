@@ -36,7 +36,9 @@ describe('item text', () => {
     expect(itemText(rope, cfg)).toBe('Rope · 350 turns');
     expect(itemText(silence, cfg)).toBe('Rest · silence 900 s');
     expect(itemText(mood, cfg)).toBe('2 mood checks');
-    expect(itemText(drill, cfg)).toBe('Pause drill');
+    expect(itemText(drill, cfg)).toBe('Manobra drill');
+    expect(itemText({ id: 'v', kind: 'review' }, cfg)).toBe('Evening review');
+    expect(itemText({ id: 'o', kind: 'reappraisal' }, cfg)).toBe('Olhar de fora');
   });
 
   it('uses seconds for a session total and singular units', () => {
@@ -53,12 +55,12 @@ describe('item text', () => {
     });
     expect(progressText(p(mood, 1, 2), cfg)).toBe('Mood check 1/2');
     expect(progressText(p(mood, 5, 2), cfg)).toBe('Mood check 2/2');
-    expect(progressText(p(drill, 0, 1), cfg)).toBe('Pause drill');
+    expect(progressText(p(drill, 0, 1), cfg)).toBe('Manobra drill');
     expect(progressText(p(tabata, 0, 1), cfg)).toBe('Tabata · 2 rounds');
   });
 
   it('summarizes a day: main items first, counts after', () => {
-    expect(daySummary([tabata, mood, drill], cfg)).toEqual({ title: 'Tabata · 2 rounds', meta: '2 mood checks · pause drill' });
+    expect(daySummary([tabata, mood, drill], cfg)).toEqual({ title: 'Tabata · 2 rounds', meta: '2 mood checks · Manobra drill' });
     expect(daySummary([silence, mood], cfg)).toEqual({ title: 'Rest · silence 900 s', meta: '2 mood checks' });
     expect(daySummary([mood], cfg)).toEqual({ title: '2 mood checks', meta: '' });
   });

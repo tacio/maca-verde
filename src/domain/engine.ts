@@ -34,7 +34,8 @@ export const POSTURE_ROUTINE_ID = 'posture-text-neck-antidote';
 export const TABATA_ROUTINE_ID = 'tabata-belly-shred';
 export const ROPE_ROUTINE_ID = 'daily-adaptive-overload';
 
-export const DEFAULT_MOOD_COUNT = 2;
+/** Mind practices (05-mind): 3 named check-ins, a drill and a review a day; Olhar de fora on each cycle's first day. */
+export const DEFAULT_MOOD_COUNT = 3;
 export const DEFAULT_DRILL_COUNT = 1;
 
 const byEnd = (a: WorkoutSession, b: WorkoutSession) => a.endUnix - b.endUnix;
@@ -179,8 +180,9 @@ export function suggestTargets(routineId: string, history: WorkoutSession[], cus
  *
  * While the curriculum runs (P14; `known` = exercises learned before the day):
  * the next lesson, a Basics workout of what's known (none before the first
- * lesson), 2 mood checks and 1 pause drill. Once it's complete: one workout
- * following the rotation, 2 mood checks and 1 pause drill.
+ * lesson). Once it's complete: one workout following the rotation. Then the
+ * mind practices: 3 mood checks, 1 Manobra drill, the evening review, and
+ * Olhar de fora on the cycle's first day.
  */
 export function suggestDay(day: number, history: WorkoutSession[], cfg: DayConfig, known: ReadonlySet<string> = new Set()): PlanItem[] {
   const before = history.filter((s) => fromUnix(s.endUnix, cfg) < dayStart(day, cfg));
@@ -196,5 +198,7 @@ export function suggestDay(day: number, history: WorkoutSession[], cfg: DayConfi
   }
   items.push({ id: id(), kind: 'mood', count: DEFAULT_MOOD_COUNT });
   items.push({ id: id(), kind: 'drill', count: DEFAULT_DRILL_COUNT });
+  items.push({ id: id(), kind: 'review' });
+  if (day % 10 === 0) items.push({ id: id(), kind: 'reappraisal' });
   return items;
 }

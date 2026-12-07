@@ -1,5 +1,5 @@
 /**
- * Hooks for the timed flows (workout HUD, rest practice, pause drill).
+ * Hooks for the timed flows (workout HUD, rest practice, Manobra drill).
  */
 
 import { useEffect, useState } from 'react';

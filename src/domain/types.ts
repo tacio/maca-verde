@@ -80,14 +80,45 @@ export interface WorkoutRoutine {
   levelRequired?: number;
 }
 
-export interface ProvocationScenario {
+/* --- mind (docs/design/05-mind.md; content in pt-BR) ------------------- */
+
+/** The three ways a reply goes wrong: controlling, invalidating, judging. */
+export type Desvio = 'control' | 'invalidate' | 'judge';
+export const DESVIOS: readonly Desvio[] = ['control', 'invalidate', 'judge'];
+
+/** A reply that falls into a desvio. */
+export interface Trap {
+  text: string;
+  desvio: Desvio;
+}
+
+/**
+ * A situation to rehearse in the drill. Built-in ones (`seed`) are generic;
+ * personal ones live only in the user's data (the repo is public).
+ */
+export interface Situation {
   id: string;
-  category: 'tired' | 'hungry' | 'upset' | 'criticism' | 'boundary';
-  situation: string;
-  somaticWarning: string;
-  impulsiveReaction: string;
-  prefrontalResponse: string;
-  mentalPauseTip: string;
+  source: 'seed' | 'personal';
+  /** What's going on. */
+  context: string;
+  /** What she says, when there's a line. */
+  herLine?: string;
+  /** The manobra: the reply to rehearse. */
+  reply: string;
+  /** What I tend to say, labelled; never empty. The first one is the usual trap. */
+  traps: Trap[];
+  tip?: string;
+  /** "Se ___, então ___" (from a review). */
+  ifThen?: string;
+  createdUnix?: number;
+}
+
+/** A short offer she might make, answered aloud with "Sim, e…". */
+export interface Invite {
+  id: string;
+  source: 'seed' | 'personal';
+  text: string;
+  createdUnix?: number;
 }
 
 /* --- mood ---------------------------------------------------------------- */
@@ -183,7 +214,19 @@ export interface PlanCycleItem {
   cycle: number;
 }
 
-export type PlanItem = WorkoutItem | RestItem | MoodItem | DrillItem | LearnItem | PlanCycleItem;
+/** Revisão da noite (05-mind): one review satisfies it. */
+export interface ReviewItem {
+  id: string;
+  kind: 'review';
+}
+
+/** Olhar de fora (05-mind): one reappraisal writing satisfies it. */
+export interface ReappraisalItem {
+  id: string;
+  kind: 'reappraisal';
+}
+
+export type PlanItem = WorkoutItem | RestItem | MoodItem | DrillItem | ReviewItem | ReappraisalItem | LearnItem | PlanCycleItem;
 export type PlanItemKind = PlanItem['kind'];
 
 export interface DayPlan {
@@ -244,18 +287,72 @@ export interface MoodCheck {
   /** 0 (rarely) – 1 (every time) paused before speaking, 2 decimals. */
   speakingRating?: number;
   notes?: string;
+  /** A pt-BR emotion word (src/data/emotions.ts). */
+  emotion?: string;
+  /** Urge ids (src/data/emotions.ts URGES). */
+  urges?: string[];
 }
 
 /** A drill belongs to the day of its `unix`. */
 export interface DrillLog {
   id: string;
   unix: number;
-  drillType: 'high_hr_pause' | 'speech_filter' | 'physiological_sigh';
+  /** `manobra` since day 14377; the others are the legacy drill's. */
+  drillType: 'high_hr_pause' | 'speech_filter' | 'physiological_sigh' | 'manobra';
   heartRateState: 'elevated_post_hiit' | 'resting';
   pauseSecondsAchieved: number;
+  /** The situation rehearsed (a legacy scenario id on old logs). */
   scenarioId?: string;
+  /** Chose the manobra. */
   impulseResisted: boolean;
   reflection?: string;
+  emotion?: string;
+  urges?: string[];
+  /** The desvio of the trap chosen, when one was. */
+  chosenDesvio?: Desvio;
+  inviteIds?: string[];
+}
+
+/** When the slide was noticed: before saying it, in the middle, after, or only when she said so. */
+export type Noticed = 'before' | 'during' | 'after' | 'told';
+export const NOTICED: readonly Noticed[] = ['before', 'during', 'after', 'told'];
+export type Repaired = 'yes' | 'no' | 'later';
+export const REPAIRED: readonly Repaired[] = ['yes', 'no', 'later'];
+export type GoodThing = 'validated' | 'asked' | 'accepted' | 'apologized' | 'other';
+export const GOOD_THINGS: readonly GoodThing[] = ['validated', 'asked', 'accepted', 'apologized', 'other'];
+
+/** Revisão da noite; belongs to the day of its `unix`. Free text is pt-BR, as typed. */
+export interface ReviewLog {
+  id: string;
+  unix: number;
+  /** A hard moment with her today. */
+  incident: boolean;
+  /** No incident: one thing done well. */
+  good?: GoodThing;
+  note?: string;
+  /** Incident: a mini chain analysis. */
+  what?: string;
+  emotion?: string;
+  thought?: string;
+  said?: string;
+  desvio?: Desvio | 'none';
+  noticed?: Noticed;
+  repaired?: Repaired;
+  ifThen?: string;
+  /** The personal situation made from it ("Treinar essa situação"). */
+  situationId?: string;
+}
+
+/** Olhar de fora (Finkel et al. 2013); belongs to the day of its `unix`. */
+export interface ReappraisalLog {
+  id: string;
+  unix: number;
+  /** The last disagreement, seen by a neutral observer. */
+  view: string;
+  /** What gets in the way of seeing it like that. */
+  obstacles: string;
+  /** How to see it like that next time. */
+  next: string;
 }
 
 /** A completed lesson; belongs to the day of its `unix`. */
@@ -298,10 +395,15 @@ export interface AppData {
   lessons: LessonLog[];
   /** Custom routines (built-ins live in src/data/routines.ts). */
   routines: WorkoutRoutine[];
+  /** Personal situations and invites (built-ins live in src/data); never in the repo. */
+  situations: Situation[];
+  invites: Invite[];
+  reviews: ReviewLog[];
+  reappraisals: ReappraisalLog[];
 }
 
 /** The parts of AppData the record is derived from. */
 export type RecordData = Pick<
   AppData,
-  'cycles' | 'plans' | 'sessions' | 'rests' | 'moods' | 'drills' | 'justifications' | 'lessons'
+  'cycles' | 'plans' | 'sessions' | 'rests' | 'moods' | 'drills' | 'justifications' | 'lessons' | 'reviews' | 'reappraisals'
 >;

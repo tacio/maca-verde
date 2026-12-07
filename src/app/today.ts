@@ -96,6 +96,10 @@ export function itemFlow(item: PlanItem): string {
       return 'mood';
     case 'drill':
       return 'drill';
+    case 'review':
+      return 'review';
+    case 'reappraisal':
+      return 'reappraisal';
     case 'learn':
       return `learn:${item.id}`;
     case 'plan-cycle':
@@ -111,7 +115,7 @@ export function scaledRoutine(routineId: string, sessions: WorkoutSession[], cus
 
 export { routineSeconds };
 
-/** Primary label for an item: "Start Tabata · 712 s", "Check in", "Start pause drill". */
+/** Primary label for an item: "Start Tabata · 712 s", "Check in", "Start Manobra drill". */
 export function primaryText(item: PlanItem, cfg: DayConfig, sessions: WorkoutSession[] = [], custom: WorkoutRoutine[] = []): string {
   switch (item.kind) {
     case 'workout': {
@@ -124,7 +128,11 @@ export function primaryText(item: PlanItem, cfg: DayConfig, sessions: WorkoutSes
     case 'mood':
       return 'Check in';
     case 'drill':
-      return 'Start pause drill';
+      return 'Start Manobra drill';
+    case 'review':
+      return 'Review the day';
+    case 'reappraisal':
+      return 'Write Olhar de fora · 7 min';
     case 'learn':
       return `Learn ${exerciseName(item.skillId)}`;
     case 'plan-cycle':
@@ -188,7 +196,13 @@ export interface MoodDraft {
   /** 0–1 tap-scale rating. */
   speakingRating?: number;
   notes?: string;
+  /** A pt-BR emotion word for the valence (05-mind, "Perceber"); cleared when the valence changes. */
+  emotion?: string | null;
+  urges?: string[];
 }
+
+/** Valences where the urge question is asked: the hard ones. */
+export const HARD_VALENCES: readonly ValenceType[] = ['frustrated', 'exhausted', 'anxious'];
 
 export const emptyMoodDraft = (): MoodDraft => ({ valence: null, halt: [] });
 
@@ -204,6 +218,8 @@ export function buildMoodCheck(d: MoodDraft, id: string, unix: number): MoodChec
   if (d.energy !== undefined) m.energy = toUnit(d.energy);
   if (d.tension?.length) m.tension = [...d.tension];
   if (d.speakingRating !== undefined) m.speakingRating = toUnit(d.speakingRating);
+  if (d.emotion) m.emotion = d.emotion;
+  if (d.urges?.length) m.urges = [...d.urges];
   const notes = d.notes?.trim();
   if (notes) m.notes = notes;
   return m;
@@ -230,7 +246,7 @@ export const NOTE_MAX = 140;
 
 const listJoin = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** What a closed day still had open: "0 of 3 done · Rope, 1 mood check and 1 pause drill left". */
+/** What a closed day still had open: "0 of 3 done · Rope, 1 mood check and 1 Manobra drill left". */
 export function leftText(e: DayEvaluation, custom: WorkoutRoutine[] = []): string {
   if (!e.planned || e.items.length === 0) return 'Nothing was planned for this day';
   const left = e.items
@@ -245,7 +261,11 @@ export function leftText(e: DayEvaluation, custom: WorkoutRoutine[] = []): strin
         case 'mood':
           return n === 1 ? '1 mood check' : `${n} mood checks`;
         case 'drill':
-          return n === 1 ? '1 pause drill' : `${n} pause drills`;
+          return n === 1 ? '1 Manobra drill' : `${n} Manobra drills`;
+        case 'review':
+          return 'the evening review';
+        case 'reappraisal':
+          return 'Olhar de fora';
         case 'learn':
           return `the ${exerciseName(p.item.skillId).toLowerCase()} lesson`;
         case 'plan-cycle':

@@ -10,7 +10,9 @@ import { inputClass } from '../../ui/TextField';
 import { cx, focusRing } from '../../ui/cx';
 import { useApp } from '../AppContext';
 import { useNav } from '../nav';
+import { EMOTION_WORDS, URGES } from '../../data/emotions';
 import {
+  HARD_VALENCES,
   HALT_OPTIONS,
   TENSION_OPTIONS,
   VALENCE_LABEL,
@@ -32,13 +34,15 @@ const VALENCE_ICON: Record<ValenceType, LucideIcon> = {
 
 /**
  * Mood check (J5, P11): valence, HALT, save — two taps on the default path.
+ * After the valence, one optional emotion word (and, for a hard one, the
+ * urges) names the feeling (05-mind, "Perceber").
  * Energy, tension, speaking and notes wait behind "More" and are stored only
  * when touched. `more` opens the disclosure (dev scenario `mood-more`).
  */
-export function MoodScreen({ more }: { more?: boolean }) {
+export function MoodScreen({ more, named }: { more?: boolean; named?: boolean }) {
   const { update } = useApp();
   const { close } = useNav();
-  const [d, setD] = useState<MoodDraft>(emptyMoodDraft);
+  const [d, setD] = useState<MoodDraft>(() => (named ? { ...emptyMoodDraft(), valence: 'frustrated', emotion: 'ignorado', urges: ['correct'] } : emptyMoodDraft()));
   const set = (patch: Partial<MoodDraft>) => setD((x) => ({ ...x, ...patch }));
   const notesId = useId();
 
@@ -72,7 +76,7 @@ export function MoodScreen({ more }: { more?: boolean }) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => set({ valence: v })}
+                onClick={() => set(v === d.valence ? {} : { valence: v, emotion: null, urges: [] })}
                 className={cx(
                   'flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-card border px-1 text-sm',
                   'transition-colors duration-fast ease-calm',
@@ -86,6 +90,28 @@ export function MoodScreen({ more }: { more?: boolean }) {
             );
           })}
         </div>
+
+        {d.valence && (
+          <div lang="pt-BR" className="flex flex-col gap-5">
+            <ChipGroup
+              label="Nomeie: sinto-me…"
+              showLabel
+              options={EMOTION_WORDS[d.valence].map((w) => ({ value: w, label: w }))}
+              value={d.emotion ?? null}
+              onChange={(emotion) => set({ emotion })}
+            />
+            {HARD_VALENCES.includes(d.valence) && (
+              <ChipGroup
+                label="Vontade de…"
+                showLabel
+                multiple
+                options={URGES.map((u) => ({ value: u.id, label: u.label }))}
+                value={d.urges ?? []}
+                onChange={(urges) => set({ urges })}
+              />
+            )}
+          </div>
+        )}
 
         <ChipGroup
           label="Right now, any of these?"

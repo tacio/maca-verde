@@ -33,7 +33,7 @@ import { findRoutine, suggestDay } from '../domain/engine';
 import { MOOD_GAP_DAYS } from '../domain/record';
 import { knownBefore } from '../domain/curriculum';
 import { CURRICULUM } from '../data/lessons';
-import type { AppData, DayPlan, PlanItem, WorkoutItem, WorkoutRoutine, WorkoutSession } from '../domain/types';
+import type { AppData, Desvio, DayPlan, Noticed, PlanItem, Situation, WorkoutItem, WorkoutRoutine, WorkoutSession } from '../domain/types';
 import { emptyData, toStorageEntries } from '../storage/store';
 
 export interface FixtureOptions {
@@ -157,6 +157,10 @@ function logAll(data: AppData, day: number, items: PlanItem[], span: number, cfg
           impulseResisted: true,
         });
       }
+    } else if (item.kind === 'review') {
+      data.reviews.push({ id: `v-${day}`, unix: at(0.92), incident: false, good: 'asked' });
+    } else if (item.kind === 'reappraisal') {
+      data.reappraisals.push({ id: `o-${day}`, unix: at(0.6), view: 'Um observador veria dois cansados.', obstacles: 'Pressa.', next: 'Perguntar antes.' });
     }
   }
 }
@@ -262,6 +266,46 @@ function addCustomRoutine(data: AppData): void {
   data.routines.push(structuredClone(CUSTOM_ROUTINE));
 }
 
+/** A generic personal situation and invite (made up: fixtures are committed to a public repo). */
+export const PERSONAL_SITUATION: Situation = {
+  id: 'p-fixture',
+  source: 'personal',
+  context: 'Ela conta que vai mudar a rotina da manhã e você acha que não vai dar certo.',
+  herLine: 'A partir de amanhã vou acordar às cinco pra correr.',
+  reply: 'Que coragem! Quer que eu deixe o café pronto?',
+  traps: [
+    { text: 'Duvido que dure uma semana.', desvio: 'judge' },
+    { text: 'Melhor começar às seis, assim você não desiste.', desvio: 'control' },
+  ],
+  tip: 'A rotina é dela. Apoie a tentativa.',
+  ifThen: 'Se eu tiver vontade de duvidar, então pergunto o que a animou.',
+  createdUnix: 0,
+};
+
+/** Hard moments over the last cycles, noticed earlier as time goes on. */
+function addMindReviews(data: AppData, f: Fixture): void {
+  const day = (unix: number) => Math.floor((unix - f.config.epoch) / f.config.dayLength);
+  const at = (d: number) => f.config.epoch + d * f.config.dayLength + Math.floor(0.9 * f.config.dayLength) + 7;
+  const today = day(f.now);
+  const moments: [number, Desvio, Noticed, boolean][] = [
+    [today - 24, 'judge', 'told', false],
+    [today - 21, 'control', 'after', true],
+    [today - 17, 'judge', 'after', true],
+    [today - 13, 'invalidate', 'during', true],
+    [today - 8, 'judge', 'during', true],
+    [today - 3, 'control', 'before', true],
+  ];
+  for (const [d, desvio, noticed, repaired] of moments) {
+    data.reviews = data.reviews.filter((r) => day(r.unix) !== d);
+    data.reviews.push({ id: `v-m-${d}`, unix: at(d), incident: true, what: 'Discussão sobre planos', desvio, noticed, repaired: repaired ? 'yes' : 'no' });
+  }
+}
+
+function addPersonalMind(data: AppData): void {
+  data.situations.push(structuredClone(PERSONAL_SITUATION));
+  data.invites.push({ id: 'pi-fixture', source: 'personal', text: 'Quero aprender a tocar violão.', createdUnix: 0 });
+}
+
 export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
   warmup: {
     description: 'Day of setup; the record starts tomorrow',
@@ -337,10 +381,11 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     },
   },
   'today-mood-wait': {
-    description: 'Today: only the second mood check left, counting from .2500 (checks spaced ≥ .2000)',
+    description: 'Today: only mood checks left, the next counting from .2500 (checks spaced ≥ .2000)',
     fixture: { history: since14340(run(15), 'P'), today: TODAY, nowFrac: 0.2 },
     tweak: (data, f) => {
-      data.drills.push({ id: 'd-wait', unix: f.now - 600, drillType: 'high_hr_pause', heartRateState: 'resting', pauseSecondsAchieved: 5, impulseResisted: true });
+      data.drills.push({ id: 'd-wait', unix: f.now - 600, drillType: 'manobra', heartRateState: 'resting', pauseSecondsAchieved: 5, impulseResisted: true });
+      data.reviews.push({ id: 'v-wait', unix: f.now - 300, incident: false, good: 'asked' });
     },
   },
   'today-recovery-done': {
@@ -356,6 +401,11 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     description: 'Mood check (J5): valence, HALT, save',
     fixture: { history: since14340(run(15), 'P'), today: TODAY },
     screen: 'mood',
+  },
+  'mood-named': {
+    description: 'Mood check named (05-mind): Frustrated, the word “ignorado”, the urge “corrigir”',
+    fixture: { history: since14340(run(15), 'P'), today: TODAY },
+    screen: 'mood:named',
   },
   'mood-more': {
     description: 'Mood check with "More" open: energy, tension, speaking, notes',
@@ -518,20 +568,45 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     fixture: { history: STANDARD, today: TODAY },
     screen: `workout-log:${TODAY}-0:early`,
   },
+  'drill-situation': {
+    description: 'Manobra drill, step 1: the situation (pt-BR), her line, Next',
+    fixture: { history: STANDARD, today: TODAY },
+    screen: 'drill:situation',
+  },
   'drill-elevate': {
-    description: 'Pause drill, step 1: raise the pulse (30 s)',
+    description: 'Manobra drill, step 2: raise the pulse (30 s)',
     fixture: { history: STANDARD, today: TODAY },
     screen: 'drill:elevate',
   },
+  'drill-notice': {
+    description: 'Manobra drill, step 3: name the feeling (one word) and the urges (pt-BR chips)',
+    fixture: { history: STANDARD, today: TODAY },
+    screen: 'drill:notice',
+  },
   'drill-sigh': {
-    description: 'Pause drill, step 3: physiological sigh with the breathing guide',
+    description: 'Manobra drill, step 5: cyclic sigh with the breathing guide',
     fixture: { history: STANDARD, today: TODAY },
     screen: 'drill:sigh',
   },
-  'drill-scenario': {
-    description: 'Pause drill, step 4: a provocation scenario, choose the paused reply',
+  'drill-reply': {
+    description: 'Manobra drill, step 6: the manobra and two traps, shuffled',
     fixture: { history: STANDARD, today: TODAY },
-    screen: 'drill:scenario',
+    screen: 'drill:reply',
+  },
+  'drill-reply-answered': {
+    description: 'Manobra drill, step 6 after choosing a trap: every option shows its desvio, the tip',
+    fixture: { history: STANDARD, today: TODAY },
+    screen: 'drill:reply:answered',
+  },
+  'drill-yes-and': {
+    description: 'Manobra drill, step 7: the Sim, e… round, lead-in (4 lines)',
+    fixture: { history: STANDARD, today: TODAY },
+    screen: 'drill:yes-and',
+  },
+  'drill-yes-and-answer': {
+    description: 'Manobra drill, step 7: answering her line aloud, “Sim, e…”, 9 s',
+    fixture: { history: STANDARD, today: TODAY },
+    screen: 'drill:yes-and:answer',
   },
   'rest-timer': {
     description: 'Rest practice (silence, .0104) a third of the way in: slow ring, Pause/End',
@@ -612,6 +687,44 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
       data.settings.drive = { clientId: '123-example.apps.googleusercontent.com', autoBackup: true, lastBackupUnix: f.now - 5000 };
     },
     screen: 'settings-data:connected',
+  },
+  review: {
+    description: 'Evening review (J13): the first question, unanswered',
+    fixture: { history: since14340(run(15), 'P'), today: TODAY, nowFrac: 0.9 },
+    screen: 'review',
+  },
+  'review-calm': {
+    description: 'Evening review, no hard moment: one thing done well, a note',
+    fixture: { history: since14340(run(15), 'P'), today: TODAY, nowFrac: 0.9 },
+    screen: 'review:no',
+  },
+  'review-incident': {
+    description: 'Evening review, a hard moment: the mini chain analysis (pt-BR)',
+    fixture: { history: since14340(run(15), 'P'), today: TODAY, nowFrac: 0.9 },
+    screen: 'review:yes',
+  },
+  reappraisal: {
+    description: 'Olhar de fora (J14): three prompts, about 7 minutes, no timer',
+    fixture: { history: '.' + run(19) + 'T', today: 14360 },
+    screen: 'reappraisal',
+  },
+  'progress-mind': {
+    description: 'Progress with evening reviews: hard moments per cycle, noticed in time, desvios',
+    fixture: { history: HUNDRED, today: TODAY },
+    tweak: addMindReviews,
+    screen: 'progress',
+  },
+  'settings-situations': {
+    description: 'Settings → Situations: one personal situation and invite, import, built-in counts',
+    fixture: { history: STANDARD, today: TODAY },
+    tweak: addPersonalMind,
+    screen: 'settings-situations',
+  },
+  'settings-situation-edit': {
+    description: 'Settings → Situations → edit a personal situation (pt-BR fields, desvio chips)',
+    fixture: { history: STANDARD, today: TODAY },
+    tweak: addPersonalMind,
+    screen: `settings-situation-edit:${PERSONAL_SITUATION.id}`,
   },
   'settings-reset': {
     description: 'Settings → Reset: replay setup, erase with typed confirmation',

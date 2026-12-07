@@ -36,8 +36,9 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
   'today-learn': (r) => {
     expect(r.todayEval.items.map((p) => p.item)).toEqual([
       { id: `${r.today}-0`, kind: 'learn', skillId: 'chin-tuck' },
-      { id: `${r.today}-1`, kind: 'mood', count: 2 },
+      { id: `${r.today}-1`, kind: 'mood', count: 3 },
       { id: `${r.today}-2`, kind: 'drill', count: 1 },
+      { id: `${r.today}-3`, kind: 'review' },
     ]);
   },
   'today-learn-workout': (r) => {
@@ -74,7 +75,7 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
   'today-mood-wait': (r) => {
     const undone = r.todayEval.items.filter((p) => !p.satisfied);
     expect(undone).toHaveLength(1);
-    expect(undone[0]).toMatchObject({ item: { kind: 'mood' }, current: 1, required: 2 });
+    expect(undone[0]).toMatchObject({ item: { kind: 'mood' }, current: 1, required: 3 });
     expect(undone[0].notBefore).toBeGreaterThan(dayStartUnix(r.today, DEFAULT_CONFIG) + 0.2 * DEFAULT_CONFIG.dayLength);
   },
   'today-recovery-done': (r) => {
@@ -84,6 +85,12 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
   'workout-preview': (r) => expect(r.todayEval.items[0].item).toMatchObject({ id: `${r.today}-0`, kind: 'workout' }),
   mood: (r) => expect(r.todayEval.items.some((p) => p.item.kind === 'mood' && !p.satisfied)).toBe(true),
   'mood-more': (r) => expect(r.todayEval.status).toBe('today'),
+  'mood-named': (r) => expect(r.todayEval.status).toBe('today'),
+  review: (r) => expect(r.todayEval.items.find((p) => p.item.kind === 'review')).toMatchObject({ satisfied: false }),
+  'review-calm': (r) => expect(r.todayEval.items.find((p) => p.item.kind === 'review')).toMatchObject({ satisfied: false }),
+  'review-incident': (r) => expect(r.todayEval.items.find((p) => p.item.kind === 'review')).toMatchObject({ satisfied: false }),
+  reappraisal: (r) => expect(r.todayEval.items.find((p) => p.item.kind === 'reappraisal')).toMatchObject({ satisfied: false }),
+  'progress-mind': (r) => expect(r.streak).toBeGreaterThan(0),
   justify: (r) => {
     expect(r.pendingJustifications).toEqual([r.today - 1]);
     expect(r.protectedDays).toEqual([r.today - 1]);
@@ -177,6 +184,8 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
   'settings-data': settled,
   'settings-data-connected': settled,
   'settings-reset': settled,
+  'settings-situations': settled,
+  'settings-situation-edit': settled,
   'hud-work': workoutUndone,
   'hud-rest': workoutUndone,
   'hud-paused': workoutUndone,
@@ -187,9 +196,14 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
     expect(r.todayEval.items.some((p) => p.item.kind === 'drill' && !p.satisfied)).toBe(true);
   },
   'workout-log-early': workoutUndone,
+  'drill-situation': (r) => expect(r.todayEval.status).toBe('today'),
   'drill-elevate': (r) => expect(r.todayEval.status).toBe('today'),
+  'drill-notice': (r) => expect(r.todayEval.status).toBe('today'),
   'drill-sigh': (r) => expect(r.todayEval.status).toBe('today'),
-  'drill-scenario': (r) => expect(r.todayEval.status).toBe('today'),
+  'drill-reply': (r) => expect(r.todayEval.status).toBe('today'),
+  'drill-reply-answered': (r) => expect(r.todayEval.status).toBe('today'),
+  'drill-yes-and': (r) => expect(r.todayEval.status).toBe('today'),
+  'drill-yes-and-answer': (r) => expect(r.todayEval.status).toBe('today'),
   'rest-timer': (r) => expect(r.todayEval.items.find((p) => p.item.id === `${r.today}-r`)).toMatchObject({ satisfied: false, item: { kind: 'rest' } }),
 };
 

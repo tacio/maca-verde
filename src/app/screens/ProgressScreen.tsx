@@ -15,6 +15,8 @@ import { useNav } from '../nav';
 import {
   NECK_MAX,
   VALENCE_MAX,
+  mindCycleText,
+  mindCycles,
   moodTrend,
   neckTrend,
   trendAverage,
@@ -168,6 +170,32 @@ export function ProgressScreen() {
         <Trend name="Neck tension" points={neck} max={NECK_MAX} format={formatUnit} summary={neckAvg === null ? '—' : formatUnit(neckAvg)} />
         <Trend name="Mood" points={mood} max={VALENCE_MAX} summary={valenceWord(moodAvg)} />
       </section>
+
+      {data.reviews.length > 0 && (
+        <section aria-labelledby="mind-title" className={card}>
+          <h2 id="mind-title" className="text-base font-semibold text-ink">
+            Manobra · evening reviews
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {mindCycles(data.reviews, record.today, cfg).map((c) => {
+              const t = mindCycleText(c);
+              return (
+                <li key={c.cycle} className="flex gap-3">
+                  <span className="w-12 shrink-0 text-sm tabular-nums text-ink-muted">{c.cycle}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm tabular-nums text-ink">{t.title}</span>
+                    {t.meta && (
+                      <span lang="pt-BR" className="text-sm text-ink-muted">
+                        {t.meta}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </TabScreen>
   );
 }

@@ -38,7 +38,7 @@ export function targetsText(t: WorkoutTargets, cfg: DayConfig): string {
   return parts.join(' · ');
 }
 
-/** One-line description of a plan item: "Tabata · 2 rounds", "Rest · silence .0104", "Mood check", "Pause drill". */
+/** One-line description of a plan item: "Tabata · 2 rounds", "Rest · silence .0104", "Mood check", "Manobra drill". */
 export function itemText(item: PlanItem, cfg: DayConfig, custom: WorkoutRoutine[] = []): string {
   switch (item.kind) {
     case 'workout': {
@@ -50,7 +50,11 @@ export function itemText(item: PlanItem, cfg: DayConfig, custom: WorkoutRoutine[
     case 'mood':
       return item.count === 1 ? 'Mood check' : `${item.count} mood checks`;
     case 'drill':
-      return item.count === 1 ? 'Pause drill' : `${item.count} pause drills`;
+      return item.count === 1 ? 'Manobra drill' : `${item.count} Manobra drills`;
+    case 'review':
+      return 'Evening review';
+    case 'reappraisal':
+      return 'Olhar de fora';
     case 'learn':
       return `Learn · ${exerciseName(item.skillId)}`;
     case 'plan-cycle':
@@ -62,7 +66,7 @@ export function itemText(item: PlanItem, cfg: DayConfig, custom: WorkoutRoutine[
 export function progressText(p: ItemProgress, cfg: DayConfig, custom: WorkoutRoutine[] = []): string {
   const { item } = p;
   if (item.kind === 'mood' || item.kind === 'drill') {
-    const name = item.kind === 'mood' ? 'Mood check' : 'Pause drill';
+    const name = item.kind === 'mood' ? 'Mood check' : 'Manobra drill';
     return p.required > 1 ? `${name} ${Math.min(p.current, p.required)}/${p.required}` : name;
   }
   return itemText(item, cfg, custom);
@@ -91,7 +95,11 @@ export function actionText(item: PlanItem, custom: WorkoutRoutine[] = []): strin
     case 'mood':
       return 'Check in';
     case 'drill':
-      return 'Start pause drill';
+      return 'Start Manobra drill';
+    case 'review':
+      return 'Review the day';
+    case 'reappraisal':
+      return 'Write Olhar de fora';
     case 'learn':
       return `Learn ${exerciseName(item.skillId)}`;
     case 'plan-cycle':
@@ -99,10 +107,16 @@ export function actionText(item: PlanItem, custom: WorkoutRoutine[] = []): strin
   }
 }
 
+/** Items of the mind practices (05-mind): listed after the main items. */
+export const isMindItem = (i: PlanItem): boolean => i.kind === 'mood' || i.kind === 'drill' || i.kind === 'review' || i.kind === 'reappraisal';
+
 /** A day plan in one line for lists: main items first, counts after. */
 export function daySummary(items: PlanItem[], cfg: DayConfig, custom: WorkoutRoutine[] = []): { title: string; meta: string } {
-  const main = items.filter((i) => i.kind !== 'mood' && i.kind !== 'drill').map((i) => itemText(i, cfg, custom));
-  const counts = items.filter((i) => i.kind === 'mood' || i.kind === 'drill').map((i) => itemText(i, cfg, custom).toLowerCase());
+  const main = items.filter((i) => !isMindItem(i)).map((i) => itemText(i, cfg, custom));
+  const counts = items.filter(isMindItem).map((i) => {
+    const t = itemText(i, cfg, custom);
+    return i.kind === 'reappraisal' || i.kind === 'drill' ? t : t.toLowerCase();
+  });
   if (main.length === 0) return { title: counts.join(' · ') || 'Nothing planned', meta: '' };
   return { title: main.join(' + '), meta: counts.join(' · ') };
 }

@@ -55,7 +55,11 @@ describe('todayPrimary', () => {
     const first = f.data.moods.find((m) => m.id === `m-${T}-0`)!.unix;
     const p = todayPrimary(r, f.data.cycles, f.now);
     expect(p.kind === 'item' && p.progress.item.kind).toBe('drill');
-    const drilled = { ...f.data, drills: [...f.data.drills, { id: 'd', unix: f.now - 60, drillType: 'high_hr_pause' as const, heartRateState: 'resting' as const, pauseSecondsAchieved: 5, impulseResisted: true }] };
+    const drilled = {
+      ...f.data,
+      drills: [...f.data.drills, { id: 'd', unix: f.now - 60, drillType: 'manobra' as const, heartRateState: 'resting' as const, pauseSecondsAchieved: 5, impulseResisted: true }],
+      reviews: [...f.data.reviews, { id: 'v', unix: f.now - 30, incident: false }],
+    };
     const r2 = computeRecord(drilled, f.now, cfg);
     expect(todayPrimary(r2, f.data.cycles, f.now)).toMatchObject({ kind: 'wait', at: first + 0.2 * cfg.dayLength });
     const later = first + 0.2 * cfg.dayLength;
@@ -141,6 +145,13 @@ describe('buildMoodCheck', () => {
     expect(Object.keys(m!)).toEqual(['id', 'unix', 'valence', 'halt']);
   });
 
+  it('stores the emotion word and urges when named (05-mind)', () => {
+    const m = buildMoodCheck({ valence: 'frustrated', halt: [], emotion: 'ignorado', urges: ['correct'] }, 'x', 1);
+    expect(m).toMatchObject({ emotion: 'ignorado', urges: ['correct'] });
+    const none = buildMoodCheck({ valence: 'good', halt: [], emotion: null, urges: [] }, 'x', 1)!;
+    expect('emotion' in none || 'urges' in none).toBe(false);
+  });
+
   it('keeps touched optional fields and drops empty ones', () => {
     const m = buildMoodCheck({ valence: 'anxious', halt: [], energy: 0.333, tension: ['jaw'], speakingRating: 0.8, notes: '  call went well ' }, 'x', 1);
     expect(m).toMatchObject({ energy: 0.33, tension: ['jaw'], speakingRating: 0.8, notes: 'call went well' });
@@ -152,7 +163,7 @@ describe('buildMoodCheck', () => {
 describe('justification', () => {
   it('lists what was left on the day', () => {
     const { r } = rec(since('mT'));
-    expect(leftText(r.days.find((d) => d.day === T - 1)!)).toMatch(/^0 of 3 done · \w+, 1 mood check and 1 pause drill left$/);
+    expect(leftText(r.days.find((d) => d.day === T - 1)!)).toMatch(/^0 of 4 done · \w+, 2 mood checks, 1 Manobra drill and the evening review left$/);
   });
 
   it('kept with a reserve, and today is a recovery day', () => {

@@ -14,11 +14,14 @@ import { Onboarding } from './screens/Onboarding';
 import { PlaceholderScreen } from './screens/Placeholder';
 import { PlanScreen } from './screens/PlanScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
+import { ReappraisalScreen } from './screens/ReappraisalScreen';
 import { RestScreen } from './screens/RestScreen';
+import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SettingsAnchorScreen, SettingsCoachScreen, SettingsDayScreen } from './screens/settings/BasicSettings';
 import { DataScreen } from './screens/settings/DataScreen';
 import { ResetScreen } from './screens/settings/ResetScreen';
+import { SituationEditScreen, SituationsScreen } from './screens/settings/SituationsScreen';
 import { RoutineEditScreen, RoutineViewScreen, RoutinesScreen } from './screens/settings/RoutinesScreen';
 import { TemplateScreen, TemplateSlotScreen } from './screens/settings/TemplateScreen';
 import { TodayScreen } from './screens/TodayScreen';
@@ -64,6 +67,10 @@ function Screens({ onboardStep }: { onboardStep?: OnboardStep }) {
         return <DataScreen connected={import.meta.env.DEV && args[0] === 'connected'} />;
       case 'settings-reset':
         return <ResetScreen />;
+      case 'settings-situations':
+        return <SituationsScreen />;
+      case 'settings-situation-edit':
+        return <SituationEditScreen key={flow} id={args.join(':') || 'new'} />;
       case 'history': {
         const day = intArg(args[0]);
         return day === undefined ? <HistoryScreen /> : <HistoryDayScreen key={flow} day={day} />;
@@ -77,7 +84,8 @@ function Screens({ onboardStep }: { onboardStep?: OnboardStep }) {
         return <DayScreen key={flow} day={day} blank={args[1] === 'blank'} />;
       }
       case 'mood':
-        return <MoodScreen key={flow} more={args[0] === 'more'} />;
+        // Dev scenarios: `mood:named` opens with a hard valence, a word and an urge picked.
+        return <MoodScreen key={flow} more={args[0] === 'more'} named={import.meta.env.DEV && args[0] === 'named'} />;
       case 'justify':
         return <JustifyScreen />;
       case 'workout': {
@@ -91,11 +99,16 @@ function Screens({ onboardStep }: { onboardStep?: OnboardStep }) {
         return <WorkoutLogScreen key={flow} itemId={args[0] ?? ''} simulate={sim} />;
       }
       case 'drill': {
-        // `drill:after-workout` starts at Freeze; dev scenarios open a step with `drill:<step>`.
-        if (args[0] === 'after-workout') return <DrillScreen key={flow} from="freeze" afterWorkout />;
-        const from = import.meta.env.DEV && isDrillStep(args[0]) ? args[0] : 'elevate';
-        return <DrillScreen key={flow} from={from} afterWorkout={false} />;
+        // `drill:after-workout` leaves out Elevate; dev scenarios open a step with `drill:<step>[:<state>]`.
+        if (args[0] === 'after-workout') return <DrillScreen key={flow} afterWorkout />;
+        const dev = import.meta.env.DEV && isDrillStep(args[0]) ? { step: args[0], state: args[1] } : undefined;
+        return <DrillScreen key={flow} afterWorkout={false} dev={dev} />;
       }
+      case 'review':
+        // Dev scenarios: `review:yes|no` answers the first question.
+        return <ReviewScreen key={flow} initial={args[0] === 'yes' || args[0] === 'no' ? args[0] : undefined} />;
+      case 'reappraisal':
+        return <ReappraisalScreen />;
       case 'rest':
         return <RestScreen key={flow} itemId={args[0] ?? ''} mid={args[1] === 'mid'} />;
       case 'learn':

@@ -124,13 +124,20 @@ describe('suggestions', () => {
     expect(suggestDay(14358, [], CFG, ALL)[0]).toMatchObject({ routineId: ROPE_ROUTINE_ID, targets: { ropeTurns: 150 } });
   });
 
-  it('adds 2 mood checks and 1 drill and is a valid plan', () => {
+  it('adds the mind practices (3 mood checks, 1 drill, the review) and is a valid plan', () => {
     const items = suggestDay(14357, [], CFG, ALL);
     expect(items.slice(1)).toEqual([
-      { id: '14357-1', kind: 'mood', count: 2 },
+      { id: '14357-1', kind: 'mood', count: 3 },
       { id: '14357-2', kind: 'drill', count: 1 },
+      { id: '14357-3', kind: 'review' },
     ]);
     expect(validatePlanItems(items)).toEqual([]);
+  });
+
+  it('Olhar de fora on the first day of each cycle only', () => {
+    expect(suggestDay(14360, [], CFG, ALL).at(-1)).toEqual({ id: '14360-4', kind: 'reappraisal' });
+    expect(suggestDay(14361, [], CFG, ALL).some((i) => i.kind === 'reappraisal')).toBe(false);
+    expect(validatePlanItems(suggestDay(14360, [], CFG, ALL))).toEqual([]);
   });
 
   it('hang target = clamp(record + 2, 25, 90)', () => {
@@ -154,8 +161,9 @@ describe('suggestions', () => {
   it('while the curriculum runs: next lesson, then a Basics workout of the known prefix (P14)', () => {
     expect(suggestDay(14356, [], CFG)).toEqual([
       { id: '14356-0', kind: 'learn', skillId: 'chin-tuck' },
-      { id: '14356-1', kind: 'mood', count: 2 },
+      { id: '14356-1', kind: 'mood', count: 3 },
       { id: '14356-2', kind: 'drill', count: 1 },
+      { id: '14356-3', kind: 'review' },
     ]);
     const items = suggestDay(14357, [], CFG, new Set(['chin-tuck', 'jumping-jacks']));
     expect(items.slice(0, 2)).toEqual([

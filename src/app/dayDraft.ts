@@ -53,6 +53,9 @@ export interface DayDraft {
   main: DraftMain[];
   mood: number;
   drill: number;
+  /** Evening review and Olhar de fora (05-mind). */
+  review?: boolean;
+  reappraisal?: boolean;
 }
 
 export type DraftProblem = 'empty' | 'bad_target' | 'bad_duration' | 'invalid';
@@ -164,6 +167,12 @@ export function draftFromItems(items: PlanItem[], cfg: DayConfig): DayDraft {
       case 'drill':
         draft.drill += item.count;
         break;
+      case 'review':
+        draft.review = true;
+        break;
+      case 'reappraisal':
+        draft.reappraisal = true;
+        break;
       case 'learn':
         draft.learn = item.skillId;
         break;
@@ -219,6 +228,8 @@ export function draftToItems(
   }
   if (draft.mood > 0) items.push({ id: id(), kind: 'mood', count: draft.mood });
   if (draft.drill > 0) items.push({ id: id(), kind: 'drill', count: draft.drill });
+  if (draft.review) items.push({ id: id(), kind: 'review' });
+  if (draft.reappraisal) items.push({ id: id(), kind: 'reappraisal' });
   if (items.length === 0) problems.add('empty');
   if (problems.size === 0 && validatePlanItems(items).length > 0) problems.add('invalid');
   return problems.size ? { ok: false, problems: [...problems] } : { ok: true, items };

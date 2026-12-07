@@ -16,7 +16,15 @@ import {
   type AppData,
   type CycleApproval,
   type DayPlan,
+  DESVIOS,
+  GOOD_THINGS,
+  NOTICED,
+  REPAIRED,
   type DrillLog,
+  type Invite,
+  type ReappraisalLog,
+  type ReviewLog,
+  type Situation,
   type Justification,
   type LessonLog,
   type MoodCheck,
@@ -42,6 +50,10 @@ export const KEYS: Record<keyof AppData, string> = {
   justifications: 'mv2:justifications',
   lessons: 'mv2:lessons',
   routines: 'mv2:routines',
+  situations: 'mv2:situations',
+  invites: 'mv2:invites',
+  reviews: 'mv2:reviews',
+  reappraisals: 'mv2:reappraisals',
 };
 
 const SLICES = Object.keys(KEYS) as (keyof AppData)[];
@@ -89,6 +101,10 @@ export function emptyData(): AppData {
     justifications: [],
     lessons: [],
     routines: [],
+    situations: [],
+    invites: [],
+    reviews: [],
+    reappraisals: [],
   };
 }
 
@@ -104,6 +120,8 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const optNum = (v: unknown) => v === undefined || isNum(v);
 const optStr = (v: unknown) => v === undefined || isStr(v);
+const optStrs = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isStr));
+const optOf = (v: unknown, values: readonly string[]) => v === undefined || values.includes(v as string);
 const VALENCES = ['great', 'good', 'neutral', 'frustrated', 'exhausted', 'anxious'];
 
 export function isDayConfig(v: unknown): v is DayConfig {
@@ -122,6 +140,9 @@ export function isPlanItem(v: unknown): v is PlanItem {
       return isNum(v.count);
     case 'learn':
       return isStr(v.skillId);
+    case 'review':
+    case 'reappraisal':
+      return true;
     default:
       return false;
   }
@@ -174,7 +195,9 @@ export function isMoodCheck(v: unknown): v is MoodCheck {
     (v.energy === undefined || isUnit(v.energy)) &&
     (v.speakingRating === undefined || isUnit(v.speakingRating)) &&
     (v.tension === undefined || (Array.isArray(v.tension) && v.tension.every(isStr))) &&
-    optStr(v.notes)
+    optStr(v.notes) &&
+    optStr(v.emotion) &&
+    optStrs(v.urges)
   );
 }
 
@@ -183,13 +206,64 @@ export function isDrillLog(v: unknown): v is DrillLog {
     isObj(v) &&
     isStr(v.id) &&
     isNum(v.unix) &&
-    ['high_hr_pause', 'speech_filter', 'physiological_sigh'].includes(v.drillType as string) &&
+    ['high_hr_pause', 'speech_filter', 'physiological_sigh', 'manobra'].includes(v.drillType as string) &&
     ['elevated_post_hiit', 'resting'].includes(v.heartRateState as string) &&
     isNum(v.pauseSecondsAchieved) &&
     isBool(v.impulseResisted) &&
     optStr(v.scenarioId) &&
-    optStr(v.reflection)
+    optStr(v.reflection) &&
+    optStr(v.emotion) &&
+    optStrs(v.urges) &&
+    optOf(v.chosenDesvio, DESVIOS) &&
+    optStrs(v.inviteIds)
   );
+}
+
+const SOURCES = ['seed', 'personal'];
+
+export function isSituation(v: unknown): v is Situation {
+  return (
+    isObj(v) &&
+    isStr(v.id) &&
+    SOURCES.includes(v.source as string) &&
+    isStr(v.context) &&
+    optStr(v.herLine) &&
+    isStr(v.reply) &&
+    Array.isArray(v.traps) &&
+    v.traps.length > 0 &&
+    v.traps.every((t) => isObj(t) && isStr(t.text) && DESVIOS.includes(t.desvio as Situation['traps'][number]['desvio'])) &&
+    optStr(v.tip) &&
+    optStr(v.ifThen) &&
+    optNum(v.createdUnix)
+  );
+}
+
+export function isInvite(v: unknown): v is Invite {
+  return isObj(v) && isStr(v.id) && SOURCES.includes(v.source as string) && isStr(v.text) && optNum(v.createdUnix);
+}
+
+export function isReviewLog(v: unknown): v is ReviewLog {
+  return (
+    isObj(v) &&
+    isStr(v.id) &&
+    isNum(v.unix) &&
+    isBool(v.incident) &&
+    optOf(v.good, GOOD_THINGS) &&
+    optStr(v.note) &&
+    optStr(v.what) &&
+    optStr(v.emotion) &&
+    optStr(v.thought) &&
+    optStr(v.said) &&
+    optOf(v.desvio, [...DESVIOS, 'none']) &&
+    optOf(v.noticed, NOTICED) &&
+    optOf(v.repaired, REPAIRED) &&
+    optStr(v.ifThen) &&
+    optStr(v.situationId)
+  );
+}
+
+export function isReappraisalLog(v: unknown): v is ReappraisalLog {
+  return isObj(v) && isStr(v.id) && isNum(v.unix) && isStr(v.view) && isStr(v.obstacles) && isStr(v.next);
 }
 
 export function isJustification(v: unknown): v is Justification {
@@ -230,6 +304,10 @@ const LIST_GUARDS = {
   justifications: isJustification,
   lessons: isLessonLog,
   routines: isRoutine,
+  situations: isSituation,
+  invites: isInvite,
+  reviews: isReviewLog,
+  reappraisals: isReappraisalLog,
 } satisfies Partial<Record<keyof AppData, (v: unknown) => boolean>>;
 
 type ListSlice = keyof typeof LIST_GUARDS;
@@ -375,6 +453,9 @@ export function exportBackup(data: AppData, exportedUnix?: number): string {
   return JSON.stringify(file);
 }
 
+/** Slices added after the backup format (lessons: P14; the mind practices: 05-mind). */
+const LATER_SLICES: readonly (keyof AppData)[] = ['lessons', 'situations', 'invites', 'reviews', 'reappraisals'];
+
 export type ImportResult = { ok: true; data: AppData; exportedUnix?: number } | { ok: false; error: string };
 
 /** Parse and validate a backup. Rejects other formats, other versions and any malformed slice. */
@@ -392,8 +473,8 @@ export function importBackup(json: string): ImportResult {
   try {
     for (const key of SLICES) {
       let v = file.data[key];
-      // Lessons came later (P14): a backup from before them simply has none.
-      if (v === undefined && key === 'lessons') v = [];
+      // Slices added later: a backup from before them simply has none.
+      if (v === undefined && LATER_SLICES.includes(key)) v = [];
       if (v === undefined) throw new Invalid(key);
       (data as unknown as Record<string, unknown>)[key] = parseSlice(key, v, true);
     }
@@ -402,6 +483,45 @@ export function importBackup(json: string): ImportResult {
     throw e;
   }
   return isNum(file.exportedUnix) ? { ok: true, data, exportedUnix: file.exportedUnix } : { ok: true, data };
+}
+
+/* --- situations file (05-mind: a personal set kept outside the repo) ------ */
+
+export const SITUATIONS_FORMAT = 'maca-verde-situations';
+
+export type SituationsImport = { ok: true; situations: Situation[]; invites: Invite[] } | { ok: false; error: string };
+
+/**
+ * Parse a situations file: `{ format, situations?, invites? }`. Every entry
+ * becomes personal; one malformed entry rejects the file.
+ */
+export function importSituations(json: string): SituationsImport {
+  let file: unknown;
+  try {
+    file = JSON.parse(json);
+  } catch {
+    return { ok: false, error: 'not_json' };
+  }
+  if (!isObj(file) || file.format !== SITUATIONS_FORMAT) return { ok: false, error: 'not_situations' };
+  const personal = <T extends { source: string }>(xs: unknown, guard: (x: unknown) => boolean): T[] | null => {
+    if (xs === undefined) return [];
+    if (!Array.isArray(xs)) return null;
+    const out = xs.map((x) => (isObj(x) ? { ...x, source: 'personal' } : x));
+    return out.every(guard) ? (out as T[]) : null;
+  };
+  const situations = personal<Situation>(file.situations, isSituation);
+  const invites = personal<Invite>(file.invites, isInvite);
+  if (!situations) return { ok: false, error: 'invalid:situations' };
+  if (!invites) return { ok: false, error: 'invalid:invites' };
+  return { ok: true, situations, invites };
+}
+
+/** Merge by id: an incoming entry replaces the one with its id, new ones are appended. */
+export function mergeById<T extends { id: string }>(current: readonly T[], incoming: readonly T[]): T[] {
+  const byId = new Map(incoming.map((x) => [x.id, x]));
+  const merged = current.map((x) => byId.get(x.id) ?? x);
+  const known = new Set(current.map((x) => x.id));
+  return [...merged, ...incoming.filter((x) => !known.has(x.id))];
 }
 
 /** An in-memory KVStorage (tests, previews). */

@@ -15,6 +15,7 @@ import { ChipGroup } from '../../ui/Chip';
 import { EmptyState } from '../../ui/EmptyState';
 import { FullScreen } from '../../ui/FullScreen';
 import { ListRow } from '../../ui/ListRow';
+import { Checkbox } from '../../ui/Checkbox';
 import { Stepper } from '../../ui/Stepper';
 import { inputClass } from '../../ui/TextField';
 import { cx } from '../../ui/cx';
@@ -237,13 +238,19 @@ export function DraftEditor({
           onChange={(mood) => setDraft((d) => ({ ...d, mood }))}
         />
         <Stepper
-          label="Pause drills"
+          label="Manobra drills"
           value={draft.drill}
           min={0}
           max={10}
           hint={draft.drill === 0 ? 'Not planned' : undefined}
           onChange={(drill) => setDraft((d) => ({ ...d, drill }))}
         />
+        <Checkbox checked={!!draft.review} onChange={(review) => setDraft((d) => ({ ...d, review }))}>
+          Evening review
+        </Checkbox>
+        <Checkbox checked={!!draft.reappraisal} onChange={(reappraisal) => setDraft((d) => ({ ...d, reappraisal }))}>
+          Olhar de fora · 7 min
+        </Checkbox>
       </section>
     </>
   );

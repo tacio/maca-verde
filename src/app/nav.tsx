@@ -71,6 +71,7 @@ export function progressParents(screen: string): string[] | null {
   const { name } = parseFlow(screen);
   if (name === 'settings' || name === 'history') return screen === name ? [] : [name];
   if (name === 'settings-routine' || name === 'settings-routine-edit') return ['settings', 'settings-routines'];
+  if (name === 'settings-situation-edit') return ['settings', 'settings-situations'];
   if (name === 'settings-template' && screen !== name) return ['settings', 'settings-template'];
   if (name.startsWith('settings-')) return ['settings'];
   return null;

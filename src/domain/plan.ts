@@ -58,7 +58,9 @@ export type PlanProblem =
   | 'duplicate_learn'
   | 'bad_skill'
   /** A derived item (plan-cycle) saved into a plan. */
-  | 'derived_item';
+  | 'derived_item'
+  | 'duplicate_review'
+  | 'duplicate_reappraisal';
 
 function isPositiveInt(n: unknown): boolean {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1;
@@ -72,6 +74,8 @@ export function validatePlanItems(items: PlanItem[]): PlanProblem[] {
   let moods = 0;
   let drills = 0;
   let lessons = 0;
+  let reviews = 0;
+  let reappraisals = 0;
   for (const item of items) {
     if (ids.has(item.id)) problems.add('duplicate_id');
     ids.add(item.id);
@@ -96,6 +100,12 @@ export function validatePlanItems(items: PlanItem[]): PlanProblem[] {
         drills++;
         if (!isPositiveInt(item.count)) problems.add('bad_count');
         break;
+      case 'review':
+        reviews++;
+        break;
+      case 'reappraisal':
+        reappraisals++;
+        break;
       case 'learn':
         lessons++;
         if (!LESSONS[item.skillId]) problems.add('bad_skill');
@@ -108,6 +118,8 @@ export function validatePlanItems(items: PlanItem[]): PlanProblem[] {
   if (moods > 1) problems.add('duplicate_mood');
   if (drills > 1) problems.add('duplicate_drill');
   if (lessons > 1) problems.add('duplicate_learn');
+  if (reviews > 1) problems.add('duplicate_review');
+  if (reappraisals > 1) problems.add('duplicate_reappraisal');
   return [...problems];
 }
 

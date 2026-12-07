@@ -44,7 +44,23 @@ function rest(restKind: string, endUnix: number, durationSeconds: number, comple
 function mood(unix: number): MoodCheck {
   return { id: `m${seq++}`, unix, valence: 'good', halt: { hungry: false, angry: false, lonely: false, tired: false } };
 }
-const noLogs = (): DayLogs => ({ sessions: [], rests: [], moods: [], drills: [], lessons: [] });
+const noLogs = (): DayLogs => ({ sessions: [], rests: [], moods: [], drills: [], lessons: [], reviews: [], reappraisals: [] });
+
+describe('mind items (05-mind)', () => {
+  it('one review satisfies the review item; one writing the reappraisal item', () => {
+    const items: PlanItem[] = [
+      { id: 'r', kind: 'review' },
+      { id: 'o', kind: 'reappraisal' },
+    ];
+    expect(evaluateItems(items, noLogs()).map((p) => p.satisfied)).toEqual([false, false]);
+    const done = evaluateItems(items, {
+      ...noLogs(),
+      reviews: [{ id: 'v', unix: 1, incident: false, good: 'asked' }],
+      reappraisals: [{ id: 'w', unix: 1, view: 'a', obstacles: 'b', next: 'c' }],
+    });
+    expect(done.map((p) => [p.satisfied, p.current, p.required])).toEqual([[true, 1, 1], [true, 1, 1]]);
+  });
+});
 
 describe('learn items (P14)', () => {
   it('a lesson log of the same exercise during the day satisfies the item', () => {
@@ -111,6 +127,7 @@ describe('evaluateItems', () => {
     expect(one.map((i) => [i.satisfied, i.current, i.required])).toEqual([[false, 1, 2], [false, 0, 1]]);
     const drill = { id: 'd', unix: 1, drillType: 'high_hr_pause' as const, heartRateState: 'resting' as const, pauseSecondsAchieved: 5, impulseResisted: true };
     const extra = evaluateItems(items, {
+      ...noLogs(),
       sessions: [session('anything', 1)],
       rests: [rest('silence', 1, 60)],
       moods: [mood(1), mood(2), mood(3), mood(4)],
@@ -172,7 +189,7 @@ describe('day assignment', () => {
 
 describe('record start and day statuses', () => {
   it('no approved plan → no record', () => {
-    const empty: RecordData = { cycles: [], plans: [], sessions: [], rests: [], moods: [], drills: [], justifications: [], lessons: [] };
+    const empty: RecordData = { cycles: [], plans: [], sessions: [], rests: [], moods: [], drills: [], justifications: [], lessons: [], reviews: [], reappraisals: [] };
     expect(recordStartDay(empty, CFG)).toBeNull();
     const r = computeRecord(empty, at(14355, 0.4), CFG);
     expect(r).toMatchObject({ recordStartDay: null, streak: 0, reservesHeld: 0, average: null, days: [] });
@@ -200,7 +217,7 @@ describe('record start and day statuses', () => {
     expect(s[14355]).toBe('today');
     expect(s[14356]).toBe('upcoming');
     expect(s[14369]).toBe('upcoming');
-    expect(r.todayEval).toMatchObject({ satisfiedCount: 1, totalCount: 3 });
+    expect(r.todayEval).toMatchObject({ satisfiedCount: 1, totalCount: 4 });
     const done = fx('.DmD', 14355);
     expect(computeRecord(done.data, done.now, CFG).todayEval.status).toBe('done');
   });

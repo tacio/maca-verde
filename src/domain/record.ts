@@ -30,9 +30,11 @@ import type {
   LessonLog,
   MoodCheck,
   PlanItem,
+  ReappraisalLog,
   RecordData,
   RestItem,
   RestSession,
+  ReviewLog,
   WorkoutItem,
   WorkoutSession,
   WorkoutTargets,
@@ -74,6 +76,8 @@ export interface DayLogs {
   moods: MoodCheck[];
   drills: DrillLog[];
   lessons: LessonLog[];
+  reviews: ReviewLog[];
+  reappraisals: ReappraisalLog[];
 }
 
 /* --- mood spacing -------------------------------------------------------- */
@@ -173,6 +177,14 @@ export function evaluateItems(items: PlanItem[], logs: DayLogs, moodGap = 0): It
       }
       case 'drill':
         return { item, satisfied: logs.drills.length >= item.count, current: logs.drills.length, required: item.count };
+      case 'review': {
+        const ok = logs.reviews.length > 0;
+        return { item, satisfied: ok, current: ok ? 1 : 0, required: 1 };
+      }
+      case 'reappraisal': {
+        const ok = logs.reappraisals.length > 0;
+        return { item, satisfied: ok, current: ok ? 1 : 0, required: 1 };
+      }
       case 'learn': {
         const ok = logs.lessons.some((l) => l.skillId === item.skillId);
         return { item, satisfied: ok, current: ok ? 1 : 0, required: 1 };
@@ -219,6 +231,8 @@ export class LogIndex {
   private moods: Map<number, MoodCheck[]>;
   private drills: Map<number, DrillLog[]>;
   private lessons: Map<number, LessonLog[]>;
+  private reviews: Map<number, ReviewLog[]>;
+  private reappraisals: Map<number, ReappraisalLog[]>;
   private justifications: Map<number, Justification>;
 
   constructor(data: RecordData, cfg: DayConfig) {
@@ -227,6 +241,8 @@ export class LogIndex {
     this.moods = groupBy(data.moods, (m) => dayAt(m.unix, cfg));
     this.drills = groupBy(data.drills, (d) => dayAt(d.unix, cfg));
     this.lessons = groupBy(data.lessons, (l) => dayAt(l.unix, cfg));
+    this.reviews = groupBy(data.reviews, (r) => dayAt(r.unix, cfg));
+    this.reappraisals = groupBy(data.reappraisals, (r) => dayAt(r.unix, cfg));
     this.justifications = new Map();
     for (const j of [...data.justifications].sort((a, b) => a.unix - b.unix)) this.justifications.set(j.day, j);
   }
@@ -238,6 +254,8 @@ export class LogIndex {
       moods: this.moods.get(day) ?? [],
       drills: this.drills.get(day) ?? [],
       lessons: this.lessons.get(day) ?? [],
+      reviews: this.reviews.get(day) ?? [],
+      reappraisals: this.reappraisals.get(day) ?? [],
     };
   }
 

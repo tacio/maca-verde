@@ -6,12 +6,13 @@
  * fractions (".4123"); days as day numbers. No civil dates.
  */
 
-import { formatTimeOfDay, fromUnix, shortDay, type DayConfig } from '../time/daykeep';
+import { cycleOf, formatTimeOfDay, fromUnix, shortDay, type DayConfig } from '../time/daykeep';
 import { formatSeconds } from '../time/seconds';
 import { formatUnit } from '../ui/unit';
 import { dayAt } from '../domain/plan';
 import type { RecordSummary } from '../domain/record';
-import type { AppData, MoodCheck, ValenceType, WorkoutRoutine, WorkoutSession } from '../domain/types';
+import { DESVIOS, type AppData, type Desvio, type MoodCheck, type ReviewLog, type ValenceType, type WorkoutRoutine, type WorkoutSession } from '../domain/types';
+import { DESVIO_LABEL } from '../data/emotions';
 import { REASON_LABEL, VALENCE_LABEL } from './today';
 import { classifyDay, daySummary, progressText, routineName, type CellKind } from './view';
 
@@ -88,6 +89,51 @@ export function valenceWord(score: number | null): string {
   if (score >= 2.5) return VALENCE_LABEL.good;
   if (score >= 1.5) return VALENCE_LABEL.neutral;
   return 'Low';
+}
+
+/* --- the mind practices (05-mind) ------------------------------------------- */
+
+export interface MindCycle {
+  cycle: number;
+  /** Evening reviews logged in the cycle. */
+  reviews: number;
+  /** Reviews with a hard moment. */
+  incidents: number;
+  /** Hard moments noticed before or during (the awareness the practices train). */
+  inTime: number;
+  repaired: number;
+  byDesvio: Record<Desvio, number>;
+}
+
+/** The last `n` cycles (today's last), from the evening reviews. */
+export function mindCycles(reviews: ReviewLog[], today: number, cfg: DayConfig, n = 3): MindCycle[] {
+  const last = cycleOf(today);
+  const out: MindCycle[] = [];
+  for (let c = last - n + 1; c <= last; c++) {
+    const rs = reviews.filter((r) => cycleOf(dayAt(r.unix, cfg)) === c);
+    const hard = rs.filter((r) => r.incident);
+    const byDesvio = Object.fromEntries(DESVIOS.map((d) => [d, hard.filter((r) => r.desvio === d).length])) as Record<Desvio, number>;
+    out.push({
+      cycle: c,
+      reviews: rs.length,
+      incidents: hard.length,
+      inTime: hard.filter((r) => r.noticed === 'before' || r.noticed === 'during').length,
+      repaired: hard.filter((r) => r.repaired === 'yes').length,
+      byDesvio,
+    });
+  }
+  return out;
+}
+
+/** "3 hard moments · 2 noticed in time · 1 repaired" and "controlar 2 · julgar 1". */
+export function mindCycleText(c: MindCycle): { title: string; meta: string } {
+  if (c.reviews === 0) return { title: 'No reviews', meta: '' };
+  if (c.incidents === 0) return { title: `${c.reviews} review${c.reviews === 1 ? '' : 's'} · no hard moments`, meta: '' };
+  const title = `${c.incidents} hard moment${c.incidents === 1 ? '' : 's'} · ${c.inTime} noticed in time · ${c.repaired} repaired`;
+  const meta = DESVIOS.filter((d) => c.byDesvio[d] > 0)
+    .map((d) => `${DESVIO_LABEL[d]} ${c.byDesvio[d]}`)
+    .join(' · ');
+  return { title, meta };
 }
 
 /* --- history list ------------------------------------------------------------ */
@@ -199,8 +245,13 @@ export function dayDetail(day: number, data: AppData, record: RecordSummary, cfg
     .sort((a, b) => a.unix - b.unix)
     .map((d) => ({
       id: d.id,
-      title: 'Pause drill',
-      meta: [at(d.unix), `${formatSeconds(d.pauseSecondsAchieved)} pause`, d.impulseResisted ? 'held' : 'reacted'].join(' · '),
+      title: 'Manobra drill',
+      meta: [
+        at(d.unix),
+        `${formatSeconds(d.pauseSecondsAchieved)} pause`,
+        ...(d.emotion ? [d.emotion] : []),
+        d.drillType !== 'manobra' ? (d.impulseResisted ? 'held' : 'reacted') : d.chosenDesvio ? `chose ${DESVIO_LABEL[d.chosenDesvio]}` : 'chose the manobra',
+      ].join(' · '),
     }));
 
   const j = e?.justification ?? data.justifications.find((x) => x.day === day);

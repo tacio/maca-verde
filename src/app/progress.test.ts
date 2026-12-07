@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { computeRecord } from '../domain/record';
 import { dayStartUnix } from '../domain/plan';
 import { buildFixture } from '../dev/fixtures';
-import type { MoodCheck, WorkoutSession } from '../domain/types';
+import type { MoodCheck, ReviewLog, WorkoutSession } from '../domain/types';
 import { DEFAULT_CONFIG } from '../time/daykeep';
 import { formatUnit } from '../ui/unit';
-import { dayDetail, historyRows, moodTrend, neckTrend, trendAverage, trendDays, trendLabel, valenceWord } from './progress';
+import { dayDetail, historyRows, mindCycleText, mindCycles, moodTrend, neckTrend, trendAverage, trendDays, trendLabel, valenceWord } from './progress';
 import { isCleanCycle, lastHundredGrid } from './view';
 
 const cfg = DEFAULT_CONFIG;
@@ -75,9 +75,9 @@ describe('history', () => {
 
   it('lists record days newest first, with progress and reasons', () => {
     const rows = historyRows(record, cfg);
-    expect(rows[0]).toMatchObject({ day: 14355, kind: 'today', title: 'Today · 1 of 3 done' });
+    expect(rows[0]).toMatchObject({ day: 14355, kind: 'today', title: 'Today · 1 of 4 done' });
     expect(rows[1]).toMatchObject({ day: 14354, kind: 'missed', meta: 'Reason still to write' });
-    expect(rows[2]).toMatchObject({ day: 14353, kind: 'kept', title: 'Missed · streak kept · 0 of 3 done', meta: 'Time · “Long day at work”' });
+    expect(rows[2]).toMatchObject({ day: 14353, kind: 'kept', title: 'Missed · streak kept · 0 of 4 done', meta: 'Time · “Long day at work”' });
     expect(rows[3]).toMatchObject({ day: 14352, kind: 'done', title: 'Done' });
     expect(rows.at(-1)!.day).toBe(14340);
     expect(rows).toHaveLength(16);
@@ -95,17 +95,36 @@ describe('history', () => {
     expect(d.sessions).toHaveLength(1);
     expect(d.sessions[0].title).toMatch(/ · \d+ s$/);
     expect(d.sessions[0].meta).toMatch(/^\.\d{4} · /);
-    expect(d.moods).toHaveLength(2);
+    expect(d.moods).toHaveLength(3);
     expect(d.drills[0].meta).toContain('5 s pause');
     expect(d.justification).toBeUndefined();
   });
 
   it('shows a missed day with its reason', () => {
     const d = dayDetail(14353, f.data, record, cfg);
-    expect(d.status).toBe('Missed · streak kept · 0 of 3 done');
-    expect(d.items.map((i) => i.done)).toEqual([false, false, false]);
-    expect(d.items[1].text).toBe('Mood check 1/2');
+    expect(d.status).toBe('Missed · streak kept · 0 of 4 done');
+    expect(d.items.map((i) => i.done)).toEqual([false, false, false, false]);
+    expect(d.items[1].text).toBe('Mood check 1/3');
     expect(d.justification).toEqual({ reason: 'Time', text: 'Long day at work' });
     expect(d.moods).toHaveLength(1);
   });
 });
+
+describe('mind cycles (05-mind)', () => {
+  it('counts hard moments per cycle: noticed in time, repaired, by desvio', () => {
+    const at = (day: number) => dayStartUnix(day, cfg) + 100;
+    const reviews: ReviewLog[] = [
+      { id: 'a', unix: at(14341), incident: false, good: 'asked' },
+      { id: 'b', unix: at(14352), incident: true, what: 'x', desvio: 'judge', noticed: 'during', repaired: 'yes' },
+      { id: 'c', unix: at(14353), incident: true, what: 'y', desvio: 'judge', noticed: 'told' },
+      { id: 'd', unix: at(14354), incident: true, what: 'z', desvio: 'control', noticed: 'before' },
+    ];
+    const cs = mindCycles(reviews, 14355, cfg, 2);
+    expect(cs.map((c) => c.cycle)).toEqual([1434, 1435]);
+    expect(cs[0]).toMatchObject({ reviews: 1, incidents: 0 });
+    expect(cs[1]).toMatchObject({ reviews: 3, incidents: 3, inTime: 2, repaired: 1, byDesvio: { control: 1, invalidate: 0, judge: 2 } });
+    expect(mindCycleText(cs[1])).toEqual({ title: '3 hard moments · 2 noticed in time · 1 repaired', meta: 'controlar 1 · julgar 2' });
+    expect(mindCycleText(cs[0]).title).toBe('1 review · no hard moments');
+  });
+});
+

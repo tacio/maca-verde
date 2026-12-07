@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { coach } from '../../audio/coach';
 import {
   ELEVATE_SECONDS,
@@ -9,19 +9,33 @@ import {
   SIGH_TOTAL_MS,
   SIGH_WORD,
   STEP_COPY,
+  YES_AND_INVITES,
+  YES_AND_READ_MS,
+  YES_AND_READY_MS,
+  allInvites,
+  allSituations,
   buildDrillLog,
   drillSteps,
+  isTimed,
   nextStep,
-  pickScenario,
+  pickInvites,
+  pickSituation,
+  practised,
   replyOptions,
   sighAt,
+  yesAndAt,
+  yesAndLines,
   type DrillStep,
   type ReplyOption,
   type SighPhase,
 } from '../../drill/drill';
-import { EMOTIONAL_SCENARIOS } from '../../data/emotionalScenarios';
+import { DESVIO_HINT, DESVIO_LABEL, HARD_WORDS, URGES } from '../../data/emotions';
+import { SEED_INVITES } from '../../data/invites';
+import { SEED_SITUATIONS } from '../../data/situations';
+import type { Situation } from '../../domain/types';
 import { nowMs, nowUnix } from '../../time/clock';
 import { Button } from '../../ui/Button';
+import { ChipGroup } from '../../ui/Chip';
 import { Disclosure } from '../../ui/Disclosure';
 import { FullScreen } from '../../ui/FullScreen';
 import { cx, focusRing } from '../../ui/cx';
@@ -30,34 +44,45 @@ import { useNav } from '../nav';
 import { newLogId } from '../today';
 import { useClockMs } from '../timers';
 
+/** Dev scenarios open a step, optionally in a later state (`reply:answered`, `yes-and:answer`). */
+export interface DrillDev {
+  step: DrillStep;
+  state?: string;
+}
+
 /**
- * Pause drill (J6): Elevate → Freeze → Sigh → Scenario, full-screen and
- * voice-guided; one instruction line per step, the science behind "Why?".
- * Timed steps (Elevate, Freeze, Sigh) can't be advanced early: they move on
- * when their timer ends. `from` starts later: after a workout the flow is `drill:after-workout`
- * (starts at Freeze, pulse already up); dev scenarios use `drill:<step>`.
+ * The Manobra drill (J6, docs/design/05-mind.md): Situation → Elevate →
+ * Notice → Freeze → Sigh → Reply → Sim, e…, full-screen; one instruction line
+ * per step, the science behind "Why?". Timed steps can't be advanced early:
+ * they move on when their timer ends (P12). Content is pt-BR.
+ * `afterWorkout` (flow `drill:after-workout`) leaves out Elevate.
  */
-export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWorkout: boolean }) {
+export function DrillScreen({ afterWorkout, dev }: { afterWorkout: boolean; dev?: DrillDev }) {
   const { data, update } = useApp();
   const { close } = useNav();
-  const [steps] = useState(() => drillSteps(from));
+  const [steps] = useState(() => drillSteps(afterWorkout, dev?.step));
   const [step, setStep] = useState<DrillStep>(steps[0]);
-  const [stepStart, setStepStart] = useState(nowMs);
+  // Dev `yes-and:answer` opens the round on its first answer.
+  const [stepStart, setStepStart] = useState(() => nowMs() - (dev?.state === 'answer' ? YES_AND_READY_MS + YES_AND_READ_MS : 0));
   const [freezeSeconds, setFreezeSeconds] = useState(0);
-  // Dev scenarios that open at a step get the first scenario in a fixed order, so screenshots are stable.
-  const devStep = import.meta.env.DEV && !afterWorkout && from !== 'elevate';
-  const [scenario] = useState(() =>
-    devStep
-      ? EMOTIONAL_SCENARIOS[0]
-      : pickScenario(data.drills.reduce<{ unix: number; id?: string } | null>((a, d) => (!a || d.unix > a.unix ? { unix: d.unix, id: d.scenarioId } : a), null)?.id),
+  // Dev scenarios get the first built-in situation and invites, in a fixed order, so screenshots are stable.
+  const [situation] = useState<Situation>(() =>
+    dev ? SEED_SITUATIONS[0] : pickSituation(allSituations(data.situations), practised(data.drills)),
   );
-  const [options] = useState(() => replyOptions(scenario, devStep ? () => 0 : Math.random));
-  const [choice, setChoice] = useState<number | null>(null);
-  const timed = step !== 'scenario';
-  const now = useClockMs(timed);
+  const [invites] = useState(() => (dev ? SEED_INVITES.slice(0, YES_AND_INVITES) : pickInvites(allInvites(data.invites), practised(data.drills))));
+  const lines = yesAndLines(situation, invites);
+  const [options] = useState(() => replyOptions(situation, dev ? () => 0 : Math.random));
+  const [choice, setChoice] = useState<number | null>(() => (dev?.state === 'answered' ? options.findIndex((o) => o.desvio !== null) : null));
+  const [emotion, setEmotion] = useState<string | null>(null);
+  const [urges, setUrges] = useState<string[]>([]);
+
+  const now = useClockMs(isTimed(step));
   const elapsed = Math.max(0, now - stepStart);
-  // Numbered within the whole drill (4 steps; 3 after a workout), even when a dev scenario opens mid-way.
-  const allSteps = drillSteps(afterWorkout ? 'freeze' : 'elevate');
+  const yesAnd = step === 'yes-and' ? yesAndAt(elapsed, lines.length) : null;
+  const roundDone = yesAnd?.phase === 'done';
+  const timed = isTimed(step) && !roundDone;
+  // Numbered within the whole drill, even when a dev scenario opens mid-way.
+  const allSteps = drillSteps(afterWorkout);
   const index = allSteps.indexOf(step);
   const copy = STEP_COPY[step];
 
@@ -68,6 +93,7 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
     if (n) {
       setStep(n);
       setStepStart(t);
+      window.scrollTo(0, 0);
     }
   };
 
@@ -78,7 +104,7 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
   }, [step]);
   useEffect(() => () => coach.stop(), []);
 
-  // Timed steps end on their own; 3-2-1 ticks before they do.
+  // Elevate, Freeze and Sigh end on their own; 3-2-1 ticks before Elevate and Freeze do.
   const limitMs = step === 'elevate' ? ELEVATE_SECONDS * 1000 : step === 'freeze' ? FREEZE_SECONDS * 1000 : step === 'sigh' ? SIGH_TOTAL_MS : null;
   const remaining = limitMs === null ? 0 : Math.max(0, limitMs - elapsed);
   const secs = Math.ceil(remaining / 1000 - 1e-9);
@@ -104,11 +130,25 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
     coach.announce({ beep: null, text: SIGH_WORD[sigh.phase] });
   }, [sighKey]);
 
+  // Sim, e…: a beep when it's time to answer (the lines are pt-BR; the voice is English).
+  const yesAndKey = yesAnd ? `${yesAnd.line}:${yesAnd.phase}` : '';
+  useEffect(() => {
+    if (yesAnd?.phase === 'answer') coach.beep('start');
+    if (yesAnd?.phase === 'done') coach.beep('finish');
+  }, [yesAndKey]);
+
   const finish = () => {
-    if (choice === null) return;
     const unix = nowUnix();
     const log = buildDrillLog(
-      { afterWorkout, freezeSeconds: steps.includes('freeze') ? freezeSeconds : 0, scenarioId: scenario.id, pausedReply: options[choice].paused },
+      {
+        afterWorkout,
+        freezeSeconds: steps.includes('freeze') ? freezeSeconds : 0,
+        situationId: situation.id,
+        chosen: choice === null ? null : options[choice].desvio,
+        emotion: emotion ?? undefined,
+        urges,
+        inviteIds: invites.map((i) => i.id),
+      },
       newLogId('d', unix),
       unix,
     );
@@ -116,17 +156,26 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
     close();
   };
 
-  // Timed steps can't be cut short (P12) and advance on their own, so they show no footer:
-  // the countdown or the breath counter is the only progress. Only the scenario has an action.
+  // Timed steps can't be cut short (P12) and advance on their own, so they show no footer.
   const footer =
-    step === 'scenario' ? (
-      <Button variant="primary" full icon={Check} disabled={choice === null} onClick={finish}>
+    step === 'situation' || step === 'notice' || step === 'reply' ? (
+      <Button
+        variant="primary"
+        full
+        icon={ArrowRight}
+        disabled={(step === 'notice' && emotion === null) || (step === 'reply' && choice === null)}
+        onClick={goNext}
+      >
+        Next
+      </Button>
+    ) : roundDone ? (
+      <Button variant="primary" full icon={Check} onClick={finish}>
         Finish
       </Button>
     ) : undefined;
 
   return (
-    <FullScreen screen="drill" title="Pause drill" onClose={close} footer={footer} autoAdvance={timed} handsFree={timed}>
+    <FullScreen screen="drill" title="Manobra drill" onClose={close} footer={footer} autoAdvance={timed} handsFree={timed}>
       <div data-step={step} className="flex flex-col gap-1 pt-2">
         <p className="text-sm font-medium tabular-nums text-ink-muted">
           Step {index + 1} of {allSteps.length}
@@ -135,6 +184,8 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
         <p className="text-base text-ink">{copy.line}</p>
         <Disclosure summary="Why?">{copy.why}</Disclosure>
       </div>
+
+      {step === 'situation' && <SituationCard situation={situation} />}
 
       {(step === 'elevate' || step === 'freeze') && (
         <div className="flex flex-col items-center py-10">
@@ -145,10 +196,47 @@ export function DrillScreen({ from, afterWorkout }: { from: DrillStep; afterWork
         </div>
       )}
 
+      {step === 'notice' && (
+        <div lang="pt-BR" className="flex flex-col gap-5 pt-4">
+          <ChipGroup
+            label="Sinto-me…"
+            showLabel
+            options={HARD_WORDS.map((w) => ({ value: w, label: w }))}
+            value={emotion}
+            onChange={setEmotion}
+          />
+          <ChipGroup
+            label="Vontade de…"
+            showLabel
+            multiple
+            options={URGES.map((u) => ({ value: u.id, label: u.label }))}
+            value={urges}
+            onChange={setUrges}
+          />
+        </div>
+      )}
+
       {sigh && <Breath phase={sigh.phase} cycle={sigh.cycle} />}
 
-      {step === 'scenario' && <ScenarioStep situation={scenario.situation} tip={scenario.mentalPauseTip} options={options} choice={choice} onChoose={setChoice} />}
+      {step === 'reply' && <ReplyStep situation={situation} options={options} choice={choice} onChoose={setChoice} />}
+
+      {yesAnd && <YesAndRound state={yesAnd} lines={lines} />}
     </FullScreen>
+  );
+}
+
+function SituationCard({ situation }: { situation: Situation }) {
+  return (
+    <div lang="pt-BR" className="flex flex-col gap-3 pt-4">
+      <p data-allow-long className="rounded-card bg-surface-2 px-4 py-3 text-base leading-relaxed text-ink">
+        {situation.context}
+      </p>
+      {situation.herLine && (
+        <blockquote data-allow-long className="border-l-4 border-accent px-4 py-1 text-xl font-medium leading-snug text-ink">
+          “{situation.herLine}”
+        </blockquote>
+      )}
+    </div>
   );
 }
 
@@ -188,29 +276,29 @@ function Breath({ phase, cycle }: { phase: SighPhase; cycle: number }) {
   );
 }
 
-function ScenarioStep({
+function ReplyStep({
   situation,
-  tip,
   options,
   choice,
   onChoose,
 }: {
-  situation: string;
-  tip: string;
+  situation: Situation;
   options: ReplyOption[];
   choice: number | null;
   onChoose: (i: number) => void;
 }) {
   const chosen = choice === null ? null : options[choice];
+  const reveal = choice !== null;
   return (
-    <div className="flex flex-col gap-4 pt-4">
-      <p data-allow-long className="rounded-card bg-surface-2 px-4 py-3 text-base leading-relaxed text-ink">
-        {situation}
-      </p>
-      <div role="radiogroup" aria-label="Your reply" className="flex flex-col gap-2">
+    <div lang="pt-BR" className="flex flex-col gap-4 pt-4">
+      {situation.herLine && (
+        <blockquote data-allow-long className="border-l-4 border-accent px-4 py-1 text-base font-medium text-ink">
+          “{situation.herLine}”
+        </blockquote>
+      )}
+      <div role="radiogroup" aria-label="Sua resposta" className="flex flex-col gap-2">
         {options.map((o, i) => {
           const on = choice === i;
-          const reveal = choice !== null;
           return (
             <button
               key={i}
@@ -222,12 +310,16 @@ function ScenarioStep({
               className={cx(
                 'flex min-h-14 flex-col items-start gap-1 rounded-card border px-4 py-3 text-left text-base text-ink',
                 'transition-colors duration-fast ease-calm',
-                on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-surface-2',
+                // Once chosen, a trap is marked as one: the colour never says "right" for a desvio.
+                on && (o.desvio === null ? 'border-accent bg-accent-soft' : 'border-caution bg-caution-soft'),
+                !on && 'border-line bg-surface hover:bg-surface-2',
                 focusRing,
               )}
             >
               {reveal && (
-                <span className="text-sm font-medium text-ink-muted">{o.paused ? 'The paused reply' : 'The impulse'}</span>
+                <span className={cx('text-sm font-medium', o.desvio === null ? 'text-accent' : 'text-ink-muted')}>
+                  {o.desvio === null ? 'Manobra' : `Desvio · ${DESVIO_LABEL[o.desvio]}: ${DESVIO_HINT[o.desvio]}`}
+                </span>
               )}
               <span>{o.text}</span>
             </button>
@@ -235,11 +327,45 @@ function ScenarioStep({
         })}
       </div>
       {chosen && (
-        <p data-allow-long className="rounded-card bg-accent-soft px-4 py-3 text-sm leading-relaxed text-ink">
-          {chosen.paused ? 'That was the pause. ' : 'That was the impulse — the pause is the other one. '}
-          {tip}
+        <p data-allow-long className={cx('rounded-card px-4 py-3 text-sm leading-relaxed text-ink', chosen.desvio === null ? 'bg-accent-soft' : 'bg-surface-2')}>
+          {chosen.desvio === null ? 'Essa é a manobra. ' : `Essa resposta ${DESVIO_LABEL[chosen.desvio]}. A manobra é outra. `}
+          {situation.tip}
         </p>
       )}
+    </div>
+  );
+}
+
+function YesAndRound({ state, lines }: { state: ReturnType<typeof yesAndAt>; lines: string[] }) {
+  if (state.phase === 'done')
+    return (
+      <p className="pt-8 text-center text-lg text-ink">
+        {lines.length} lines answered aloud. <span lang="pt-BR">Sim, e…</span>
+      </p>
+    );
+  const secs = Math.ceil(state.leftMs / 1000 - 1e-9);
+  return (
+    <div className="flex flex-col items-center gap-5 pt-6 text-center">
+      <p className="text-sm font-medium tabular-nums text-ink-muted">
+        {state.phase === 'ready' ? `${lines.length} lines` : `Line ${state.line + 1} of ${lines.length}`}
+      </p>
+      <p lang="pt-BR" data-allow-long className="min-h-28 text-2xl font-semibold leading-snug text-ink">
+        {state.phase === 'ready' ? 'Prepare-se.' : `“${lines[state.line]}”`}
+      </p>
+      <p className={cx('text-base font-medium', state.phase === 'answer' ? 'text-accent' : 'text-ink-muted')}>
+        {state.phase === 'answer' ? (
+          <>
+            Answer aloud: <span lang="pt-BR">“Sim, e…”</span>
+          </>
+        ) : state.phase === 'read' ? (
+          'Read'
+        ) : (
+          'Get ready'
+        )}
+      </p>
+      <p role="timer" aria-label={`${secs} seconds left`} className="text-6xl font-semibold tabular-nums tracking-tight text-ink">
+        {secs}
+      </p>
     </div>
   );
 }

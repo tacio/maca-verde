@@ -16,12 +16,15 @@ Designed from scratch for one user (me) on a Pixel 8. Time is daykeep: `14359` i
 | J3 | Adjust upcoming (unlocked) days | occasional | ≤ 30 s |
 | J4 | Do today's workout and log it | daily, morning | workout + ≤ 15 s log |
 | J5 | Mood check | n × daily | ≤ 15 s (P11) |
-| J6 | Pause drill | n × daily | ~2 min, guided |
+| J6 | Manobra drill ([05-mind](05-mind.md)) | n × daily | ~3 min, guided |
 | J7 | Close a missed day (justification) | after a miss | ≤ 30 s |
 | J8 | See how I'm doing | a few times per cycle | glance |
 | J9 | Back up / restore / change settings | rare | — |
 | J10 | Look up an exercise's form | on demand | — |
 | J11 | Learn a new exercise (lesson) | ≤ 1 per day while the curriculum runs | ≤ 2 min |
+| J12 | Write or import my own situations | occasional | — |
+| J13 | Evening review | daily | ~2–3 min |
+| J14 | Olhar de fora | first day of each cycle | ~7 min |
 
 ## 2. Structure
 
@@ -57,6 +60,8 @@ unplanned ───────────────────────�
   - Rest item: a timed rest practice (e.g. meditation, silence) of at least the planned duration, run with the rest timer.
   - Mood item: ≥ *n* mood checks logged during day N, each counted one at least .2000 after the previous counted one (so a day holds at most 5). Checks in between are extras. Until the next one can count, the item isn't primary; when it's all that's left, the primary waits: "Next check-in at .6200" (days starting at or after 2026-12-03 00:00 UTC; earlier days keep their status).
   - Drill item: ≥ *n* drills logged during day N.
+  - Review item (≤ 1 per day): an evening review logged during day N.
+  - Reappraisal item (≤ 1 per day): an Olhar de fora writing logged during day N.
   - Learn item (≤ 1 per day, P14): the lesson for that exercise completed during day N.
 - **Learned before used (P14).** A workout item on day N may only hold exercises whose lesson is planned on a day before N (or was logged before N.0000). The cycle editor refuses to approve a day that breaks this.
 - **Missed** → justification required (J7); then streak rules apply (brief → Reserves): protected if a reserve is held and day N−1 was not missed; otherwise the streak breaks.
@@ -248,10 +253,45 @@ Entry: a card on Today from 3 days before the next cycle starts, and Plan → "N
 
 - Reachable from its Today row and from a long-press/secondary button on Today at any time (extra checks allowed).
 - Selecting a valence + Save = 2 taps.
+- After the valence, optional pt-BR chips name it: one emotion word for that valence and, for Frustrated, Exhausted or Anxious, the urges ("Vontade de…"). They're stored only when picked ([05-mind](05-mind.md), Perceber).
 
-### J6 — Pause drill
+### J6 — Manobra drill
 
-Full-screen, voice-guided, four steps from the current methodology: **Elevate** (raise heart rate, skipped right after a workout) → **Freeze** (don't react, release jaw and shoulders) → **Sigh** (paced physiological sigh with an animated guide) → **Scenario** (one provocation scenario; choose the paused response) → log. One instruction line per step; science behind "Why?". Elevate, Freeze and Sigh are hands-free (P15): the screen stays on; the Scenario step needs a tap, so it isn't.
+Full-screen, voice-guided, seven steps ([05-mind](05-mind.md)):
+1. **Situation**: a built-in or personal situation, in pt-BR, with her line.
+2. **Elevate**: raise the heart rate while picturing it. Skipped right after a workout.
+3. **Notice**: one emotion word (required) and any urges.
+4. **Freeze**: don't react; release the jaw and shoulders.
+5. **Sigh**: a paced cyclic sigh with an animated guide.
+6. **Reply**: the manobra and two traps, shuffled. Choosing reveals each option's desvio and the tip; a chosen trap is never coloured as right.
+7. **Sim, e…**: her line, then 3 invites; 3 s to read each and 9 s to answer aloud. Then Finish → log.
+
+One instruction line per step, with the science behind "Why?". Elevate, Freeze, Sigh and the Sim, e… round run on their own and are hands-free (P15). Situation, Notice and Reply need a tap.
+
+### J12 — Situations (Settings)
+
+- Your own situations: context, her line, what I tend to say + its desvio, the manobra, an optional second trap, a tip, and an if-then.
+- Your own invites for the Sim, e… round.
+- Import a `maca-verde-situations` JSON file, merged by id.
+- Personal content stays in the user's data and backups, never in the repo. Built-in content is always in the rotation; personal situations count double.
+
+### J13 — Evening review
+
+- "Teve algum momento difícil com ela hoje?"
+- **No** → one thing done well (+ an optional note).
+- **Yes** → what happened, feeling, thought, what I said, desvio, **when I noticed** (before / during / after / only when she told me), repaired?, and "se…, então…".
+- "Treinar essa situação" (with what I wish I had said) adds it as a personal situation.
+
+Progress shows the last 3 cycles: hard moments, how many were noticed in time, repairs, and desvios.
+
+### J14 — Olhar de fora
+
+Finkel's three prompts, written in the third person:
+1. The last disagreement, as a neutral observer who wants the best for both would see it.
+2. What gets in the way of seeing it like that.
+3. How to see it like that next time.
+
+Saving needs all three. There's no timer; it takes about 7 minutes.
 
 ### J6b — Rest practice
 
@@ -334,7 +374,7 @@ Opens from the Today row "Learn · Downward dog" (`learn:<itemId>`), or for revi
 
 ### J9 — Settings (gear on Progress)
 
-Sections: **Day** (epoch, day length — changing them warns that history is re-bucketed) · **Anchor** · **Coach** (beeps, voice) · **Template** · **Routines** (custom builder) · **Data** (export / import JSON, Google Drive backup & restore, last backup stamp) · **Reset** (replay onboarding, erase data).
+Sections: **Day** (epoch, day length — changing them warns that history is re-bucketed) · **Anchor** · **Coach** (beeps, voice) · **Template** · **Routines** (custom builder) · **Situations** (J12) · **Data** (export / import JSON, Google Drive backup & restore, last backup stamp) · **Reset** (replay onboarding, erase data).
 
 ## 6. Moments of delight (P13)
 
