@@ -5,6 +5,9 @@ import {
   DriveError,
   createUrl,
   downloadBackup,
+  exportUrl,
+  fetchSheet,
+  sheetBody,
   downloadUrl,
   driveErrorText,
   findUrl,
@@ -34,7 +37,7 @@ function mockFetch(...answers: Response[]) {
 
 describe('Drive request builders', () => {
   it('only targets the Drive v3 endpoints', () => {
-    for (const u of [findUrl(), downloadUrl('abc'), updateUrl('abc'), createUrl()])
+    for (const u of [findUrl(), downloadUrl('abc'), updateUrl('abc'), createUrl(), exportUrl('abc')])
       expect(u).toMatch(/^https:\/\/www\.googleapis\.com\/(upload\/)?drive\/v3\/files/);
   });
 
@@ -64,6 +67,30 @@ describe('Drive request builders', () => {
     expect(parts[1]).toContain('"mimeType":"application/json"');
     expect(parts[2]).toContain('\r\n\r\n{"a":1}\r\n');
     expect(parts[3]).toBe('--');
+  });
+});
+
+describe('the situations sheet', () => {
+  it('is created from a CSV that Drive converts into a Google Sheet', () => {
+    const parts = sheetBody('tipo,contexto\r\n').body.split(`--${BOUNDARY}`);
+    expect(parts[1]).toContain('"name":"Maçã Verde — situações"');
+    expect(parts[1]).toContain('"mimeType":"application/vnd.google-apps.spreadsheet"');
+    expect(parts[2]).toContain('Content-Type: text/csv; charset=UTF-8\r\n\r\ntipo,contexto\r\n');
+    expect(exportUrl('s 1')).toBe('https://www.googleapis.com/drive/v3/files/s%201/export?mimeType=text%2Fcsv');
+  });
+
+  it('exports the existing sheet as CSV', async () => {
+    const m = mockFetch(json({ files: [{ id: 's1', name: 'x' }] }), new Response('tipo\r\n'));
+    expect(await fetchSheet('tok', 'tpl', m.fn)).toEqual({ created: false, file: { id: 's1', name: 'x' }, csv: 'tipo\r\n' });
+    expect(decodeURIComponent(m.calls[0].url)).toContain(`name = 'Maçã Verde — situações'`);
+    expect(m.calls[1].url).toBe(exportUrl('s1'));
+  });
+
+  it('creates it from the template when there is none', async () => {
+    const m = mockFetch(json({ files: [] }), json({ id: 'new', name: 'x' }));
+    expect(await fetchSheet('tok', 'tpl', m.fn)).toEqual({ created: true, file: { id: 'new', name: 'x' } });
+    expect(m.calls[1].url).toBe(createUrl());
+    expect(m.calls[1].init?.body).toContain('\r\n\r\ntpl\r\n');
   });
 });
 

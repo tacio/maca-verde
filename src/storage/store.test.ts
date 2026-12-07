@@ -9,11 +9,8 @@ import {
   defaultSettings,
   discardLegacyData,
   emptyData,
-  SITUATIONS_FORMAT,
   exportBackup,
   importBackup,
-  importSituations,
-  mergeById,
   loadData,
   memoryStorage,
   saveData,
@@ -121,8 +118,8 @@ describe('store', () => {
 
   it('round-trips the mind slices; a backup from before them imports with none', () => {
     const data = sample();
-    data.situations.push({ id: 'p-1', source: 'personal', context: 'c', reply: 'r', traps: [{ text: 't', desvio: 'judge' }], ifThen: 'se x, então y' });
-    data.invites.push({ id: 'pi-1', source: 'personal', text: 'Oi' });
+    data.situations.push({ id: 'p-1', source: 'app', context: 'c', reply: 'r', traps: [{ text: 't', desvio: 'judge' }], ifThen: 'se x, então y' });
+    data.invites.push({ id: 'pi-1', source: 'sheet', text: 'Oi' });
     data.reviews.push({ id: 'v', unix: 1, incident: true, what: 'w', emotion: 'irritado', desvio: 'control', noticed: 'after', repaired: 'later' });
     data.reappraisals.push({ id: 'o', unix: 1, view: 'a', obstacles: 'b', next: 'c' });
     expect(importBackup(exportBackup(data))).toEqual({ ok: true, data });
@@ -136,34 +133,6 @@ describe('store', () => {
     expect(
       importBackup(JSON.stringify({ ...file, data: { ...file.data, reviews: [{ id: 'v', unix: 1, incident: true, noticed: 'never' }] } })),
     ).toEqual({ ok: false, error: 'invalid:reviews' });
-  });
-
-  it('a situations file: every entry becomes personal; one malformed entry rejects it', () => {
-    const file = {
-      format: SITUATIONS_FORMAT,
-      situations: [{ id: 'a', context: 'c', herLine: 'h', reply: 'r', traps: [{ text: 't', desvio: 'control' }] }],
-      invites: [{ id: 'i', text: 'Oi', source: 'seed' }],
-    };
-    expect(importSituations(JSON.stringify(file))).toEqual({
-      ok: true,
-      situations: [{ ...file.situations[0], source: 'personal' }],
-      invites: [{ id: 'i', text: 'Oi', source: 'personal' }],
-    });
-    expect(importSituations(JSON.stringify({ format: SITUATIONS_FORMAT }))).toEqual({ ok: true, situations: [], invites: [] });
-    expect(importSituations('{')).toEqual({ ok: false, error: 'not_json' });
-    expect(importSituations(JSON.stringify({ ...file, format: 'x' }))).toEqual({ ok: false, error: 'not_situations' });
-    expect(importSituations(JSON.stringify({ ...file, situations: [{ id: 'a', context: 'c', reply: 'r', traps: [] }] }))).toEqual({
-      ok: false,
-      error: 'invalid:situations',
-    });
-  });
-
-  it('mergeById replaces by id and appends new ones', () => {
-    expect(mergeById([{ id: 'a', v: 1 }, { id: 'b', v: 1 }], [{ id: 'b', v: 2 }, { id: 'c', v: 2 }])).toEqual([
-      { id: 'a', v: 1 },
-      { id: 'b', v: 2 },
-      { id: 'c', v: 2 },
-    ]);
   });
 
   it('backup import validates strictly', () => {

@@ -219,7 +219,7 @@ export function isDrillLog(v: unknown): v is DrillLog {
   );
 }
 
-const SOURCES = ['seed', 'personal'];
+const SOURCES = ['app', 'sheet'];
 
 export function isSituation(v: unknown): v is Situation {
   return (
@@ -483,45 +483,6 @@ export function importBackup(json: string): ImportResult {
     throw e;
   }
   return isNum(file.exportedUnix) ? { ok: true, data, exportedUnix: file.exportedUnix } : { ok: true, data };
-}
-
-/* --- situations file (05-mind: a personal set kept outside the repo) ------ */
-
-export const SITUATIONS_FORMAT = 'maca-verde-situations';
-
-export type SituationsImport = { ok: true; situations: Situation[]; invites: Invite[] } | { ok: false; error: string };
-
-/**
- * Parse a situations file: `{ format, situations?, invites? }`. Every entry
- * becomes personal; one malformed entry rejects the file.
- */
-export function importSituations(json: string): SituationsImport {
-  let file: unknown;
-  try {
-    file = JSON.parse(json);
-  } catch {
-    return { ok: false, error: 'not_json' };
-  }
-  if (!isObj(file) || file.format !== SITUATIONS_FORMAT) return { ok: false, error: 'not_situations' };
-  const personal = <T extends { source: string }>(xs: unknown, guard: (x: unknown) => boolean): T[] | null => {
-    if (xs === undefined) return [];
-    if (!Array.isArray(xs)) return null;
-    const out = xs.map((x) => (isObj(x) ? { ...x, source: 'personal' } : x));
-    return out.every(guard) ? (out as T[]) : null;
-  };
-  const situations = personal<Situation>(file.situations, isSituation);
-  const invites = personal<Invite>(file.invites, isInvite);
-  if (!situations) return { ok: false, error: 'invalid:situations' };
-  if (!invites) return { ok: false, error: 'invalid:invites' };
-  return { ok: true, situations, invites };
-}
-
-/** Merge by id: an incoming entry replaces the one with its id, new ones are appended. */
-export function mergeById<T extends { id: string }>(current: readonly T[], incoming: readonly T[]): T[] {
-  const byId = new Map(incoming.map((x) => [x.id, x]));
-  const merged = current.map((x) => byId.get(x.id) ?? x);
-  const known = new Set(current.map((x) => x.id));
-  return [...merged, ...incoming.filter((x) => !known.has(x.id))];
 }
 
 /** An in-memory KVStorage (tests, previews). */

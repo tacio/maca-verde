@@ -73,14 +73,16 @@ The three **desvios**, with their tells and what replaces them:
 3. **Perceber**: one emotion word and any urges, while the pulse is up.
 4. **Freeze**: 20 s. **Sigh**: 3 cyclic sighs.
 5. **Reply**: the manobra and the traps, shuffled. Picking one reveals every option's desvio.
-6. **Sim, e…**: 4 prompts (her line, then 3 invites), each 3 s to read and 9 s to answer **aloud**. The round runs on its own; then Finish.
+6. **Sim, e…**: up to 4 prompts (her line, then 3 invites), each 3 s to read and 9 s to answer **aloud**. The round runs on its own; then Finish. With no line and no invites, the drill ends at Reply.
 
-Situations are chosen among the least recently practised, with personal ones counting double and never the last one.
+Situations are chosen among the least recently practised, never the last one. With none yet, the drill shows "No situations yet" and leads to Settings → Situations.
 
 ### Situations and invites
 
-- **Built-in**: generic and non-identifying, in `src/data/situations.ts` and `src/data/invites.ts`. The repository is public.
-- **Personal**: kept only in localStorage and the user's own backup. They are written in Settings → Situations, created from a review, or imported from a JSON file (`maca-verde-situations`, merged by id).
+- **None built in.** Generic, made-up situations don't rehearse anything real, so the app ships none; the drill uses only the user's own. Made-up examples live in `src/dev/examples/` (dev fixtures, and a guide to what to write); the sheet template carries two `exemplo` rows. The repository is public.
+- **The sheet** (most of them): a Google Sheet the app creates in the user's Drive, "Maçã Verde — situações" (`drive.file` only sees files the app made). One row per situation (`tipo` situação: contexto, fala dela, o que costumo dizer + desvio, manobra, optional second trap + desvio, dica, se… então…) or invite (`tipo` convite: fala dela). Rows with any other `tipo` are ignored. "Import from Drive" exports the first tab as CSV and replaces everything the last import brought; rows it can't read are listed by number. Ids hash the row's text, so an unchanged row keeps its practice history.
+- **Written in the app**: in Settings → Situations, or from a review ("Treinar essa situação"). An import leaves them alone.
+- All of it lives in localStorage and the user's backups, never in the repo.
 
 ### Revisão da noite (J13)
 

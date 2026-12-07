@@ -22,7 +22,7 @@ Designed from scratch for one user (me) on a Pixel 8. Time is daykeep: `14359` i
 | J9 | Back up / restore / change settings | rare | — |
 | J10 | Look up an exercise's form | on demand | — |
 | J11 | Learn a new exercise (lesson) | ≤ 1 per day while the curriculum runs | ≤ 2 min |
-| J12 | Write or import my own situations | occasional | — |
+| J12 | Write my own situations (sheet or app) | occasional | — |
 | J13 | Evening review | daily | ~2–3 min |
 | J14 | Olhar de fora | first day of each cycle | ~7 min |
 
@@ -258,22 +258,21 @@ Entry: a card on Today from 3 days before the next cycle starts, and Plan → "N
 ### J6 — Manobra drill
 
 Full-screen, voice-guided, seven steps ([05-mind](05-mind.md)):
-1. **Situation**: a built-in or personal situation, in pt-BR, with her line.
+1. **Situation**: one of the user's own, in pt-BR, with her line. With none yet: "No situations yet" → Add situations (J12).
 2. **Elevate**: raise the heart rate while picturing it. Skipped right after a workout.
 3. **Notice**: one emotion word (required) and any urges.
 4. **Freeze**: don't react; release the jaw and shoulders.
 5. **Sigh**: a paced cyclic sigh with an animated guide.
 6. **Reply**: the manobra and two traps, shuffled. Choosing reveals each option's desvio and the tip; a chosen trap is never coloured as right.
-7. **Sim, e…**: her line, then 3 invites; 3 s to read each and 9 s to answer aloud. Then Finish → log.
+7. **Sim, e…**: her line, then up to 3 invites; 3 s to read each and 9 s to answer aloud. Then Finish → log. Nothing to answer → Finish on Reply.
 
 One instruction line per step, with the science behind "Why?". Elevate, Freeze, Sigh and the Sim, e… round run on their own and are hands-free (P15). Situation, Notice and Reply need a tap.
 
 ### J12 — Situations (Settings)
 
-- Your own situations: context, her line, what I tend to say + its desvio, the manobra, an optional second trap, a tip, and an if-then.
-- Your own invites for the Sim, e… round.
-- Import a `maca-verde-situations` JSON file, merged by id.
-- Personal content stays in the user's data and backups, never in the repo. Built-in content is always in the rotation; personal situations count double.
+- **Your sheet**: how many situations and invites the last import brought, and **Import from Drive**. The first import creates "Maçã Verde — situações" in Drive (header + two `exemplo` rows) and links to it; later ones replace what the sheet gave and list rows left out. Without a Drive client ID: "Set up Google Drive in Settings → Data first" → Open Data.
+- **Written here**: situations made in the app (context, her line, what I tend to say + its desvio, the manobra, an optional second trap, a tip, an if-then), editable; and invites for the Sim, e… round.
+- Nothing is built in ([05-mind](05-mind.md)); everything stays in the user's data and backups, never in the repo.
 
 ### J13 — Evening review
 
@@ -374,7 +373,7 @@ Opens from the Today row "Learn · Downward dog" (`learn:<itemId>`), or for revi
 
 ### J9 — Settings (gear on Progress)
 
-Sections: **Day** (epoch, day length — changing them warns that history is re-bucketed) · **Anchor** · **Coach** (beeps, voice) · **Template** · **Routines** (custom builder) · **Situations** (J12) · **Data** (export / import JSON, Google Drive backup & restore, last backup stamp) · **Reset** (replay onboarding, erase data).
+Sections: **Day** (epoch, day length — changing them warns that history is re-bucketed) · **Anchor** · **Coach** (beeps, voice) · **Template** · **Routines** (custom builder) · **Situations** (J12: the Drive sheet, ones written here) · **Data** (export / import JSON, Google Drive backup & restore, last backup stamp) · **Reset** (replay onboarding, erase data).
 
 ## 6. Moments of delight (P13)
 

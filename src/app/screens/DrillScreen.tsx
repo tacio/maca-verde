@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, MessagesSquare } from 'lucide-react';
 import { coach } from '../../audio/coach';
 import {
   ELEVATE_SECONDS,
@@ -12,8 +12,6 @@ import {
   YES_AND_INVITES,
   YES_AND_READ_MS,
   YES_AND_READY_MS,
-  allInvites,
-  allSituations,
   buildDrillLog,
   drillSteps,
   isTimed,
@@ -30,8 +28,6 @@ import {
   type SighPhase,
 } from '../../drill/drill';
 import { DESVIO_HINT, DESVIO_LABEL, HARD_WORDS, URGES } from '../../data/emotions';
-import { SEED_INVITES } from '../../data/invites';
-import { SEED_SITUATIONS } from '../../data/situations';
 import type { Situation } from '../../domain/types';
 import { nowMs, nowUnix } from '../../time/clock';
 import { Button } from '../../ui/Button';
@@ -57,20 +53,46 @@ export interface DrillDev {
  * they move on when their timer ends (P12). Content is pt-BR.
  * `afterWorkout` (flow `drill:after-workout`) leaves out Elevate.
  */
-export function DrillScreen({ afterWorkout, dev }: { afterWorkout: boolean; dev?: DrillDev }) {
+export function DrillScreen(props: { afterWorkout: boolean; dev?: DrillDev }) {
+  const { data } = useApp();
+  return data.situations.length ? <DrillRun {...props} /> : <DrillEmpty />;
+}
+
+/** No situations yet: the app ships none, so the drill starts with writing some (J12). */
+function DrillEmpty() {
+  const { close, open } = useNav();
+  return (
+    <FullScreen
+      screen="drill"
+      title="Manobra drill"
+      onClose={close}
+      footer={
+        <Button variant="primary" full icon={MessagesSquare} onClick={() => open('settings-situations')}>
+          Add situations
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-2 pt-2">
+        <h2 className="text-2xl font-semibold tracking-tight text-ink">No situations yet</h2>
+        <p className="text-base text-ink">The drill rehearses your own hard moments.</p>
+        <p className="text-base text-ink-muted">Write them in your Google Sheet or here.</p>
+      </div>
+    </FullScreen>
+  );
+}
+
+function DrillRun({ afterWorkout, dev }: { afterWorkout: boolean; dev?: DrillDev }) {
   const { data, update } = useApp();
   const { close } = useNav();
-  const [steps] = useState(() => drillSteps(afterWorkout, dev?.step));
+  // Dev scenarios get the first situation and invites, in a fixed order, so screenshots are stable.
+  const [situation] = useState<Situation>(() => (dev ? data.situations[0] : pickSituation(data.situations, practised(data.drills))));
+  const [invites] = useState(() => (dev ? data.invites.slice(0, YES_AND_INVITES) : pickInvites(data.invites, practised(data.drills))));
+  const lines = yesAndLines(situation, invites);
+  const [steps] = useState(() => drillSteps(afterWorkout, dev?.step, lines.length > 0));
   const [step, setStep] = useState<DrillStep>(steps[0]);
   // Dev `yes-and:answer` opens the round on its first answer.
   const [stepStart, setStepStart] = useState(() => nowMs() - (dev?.state === 'answer' ? YES_AND_READY_MS + YES_AND_READ_MS : 0));
   const [freezeSeconds, setFreezeSeconds] = useState(0);
-  // Dev scenarios get the first built-in situation and invites, in a fixed order, so screenshots are stable.
-  const [situation] = useState<Situation>(() =>
-    dev ? SEED_SITUATIONS[0] : pickSituation(allSituations(data.situations), practised(data.drills)),
-  );
-  const [invites] = useState(() => (dev ? SEED_INVITES.slice(0, YES_AND_INVITES) : pickInvites(allInvites(data.invites), practised(data.drills))));
-  const lines = yesAndLines(situation, invites);
   const [options] = useState(() => replyOptions(situation, dev ? () => 0 : Math.random));
   const [choice, setChoice] = useState<number | null>(() => (dev?.state === 'answered' ? options.findIndex((o) => o.desvio !== null) : null));
   const [emotion, setEmotion] = useState<string | null>(null);
@@ -82,7 +104,8 @@ export function DrillScreen({ afterWorkout, dev }: { afterWorkout: boolean; dev?
   const roundDone = yesAnd?.phase === 'done';
   const timed = isTimed(step) && !roundDone;
   // Numbered within the whole drill, even when a dev scenario opens mid-way.
-  const allSteps = drillSteps(afterWorkout);
+  const allSteps = drillSteps(afterWorkout, undefined, lines.length > 0);
+  const last = nextStep(steps, step) === null;
   const index = allSteps.indexOf(step);
   const copy = STEP_COPY[step];
 
@@ -158,7 +181,11 @@ export function DrillScreen({ afterWorkout, dev }: { afterWorkout: boolean; dev?
 
   // Timed steps can't be cut short (P12) and advance on their own, so they show no footer.
   const footer =
-    step === 'situation' || step === 'notice' || step === 'reply' ? (
+    step === 'reply' && last ? (
+      <Button variant="primary" full icon={Check} disabled={choice === null} onClick={finish}>
+        Finish
+      </Button>
+    ) : step === 'situation' || step === 'notice' || step === 'reply' ? (
       <Button
         variant="primary"
         full

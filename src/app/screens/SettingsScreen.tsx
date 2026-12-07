@@ -37,7 +37,7 @@ export function SettingsScreen() {
       id: 'situations',
       icon: MessagesSquare,
       title: 'Situations',
-      meta: `${data.situations.length} yours · ${data.invites.length} invites · for the Manobra drill`,
+      meta: `${data.situations.length} situations · ${data.invites.length} invites · for the Manobra drill`,
     },
     { id: 'data', icon: Database, title: 'Data', meta: s.drive.lastBackupUnix !== undefined ? `Last Drive backup ${formatStamp(fromUnix(s.drive.lastBackupUnix, cfg), cfg)}` : 'Export, import, Drive backup' },
     { id: 'reset', icon: RotateCcw, title: 'Reset', meta: 'Replay setup or erase data' },

@@ -67,10 +67,10 @@ Maçã Verde is a client-only React 19 + TypeScript + Tailwind 3 app: a daily pl
 
 - `src/time/` — daykeep port (day numbers, stamps, durations; golden vectors) and the injectable clock: all time reads go through `nowUnix()`/`nowMs()`. `seconds.ts` formats single activities in seconds.
 - `src/domain/` — types (`types.ts`, incl. the content types), plans and cycle approval/locking (`plan.ts`), the record (`record.ts`: day status, streak, streak protection, 100-day average — all derived, never stored), the overload engine and suggestions (`engine.ts`), the curriculum (`curriculum.ts`: what's learned before a day, generated `basics:<n>` workouts).
-- `src/data/` — built-in content: exercises, routines, lessons and their order (`lessons.ts`, from docs/design/04-curriculum.md) in English; mind content in pt-BR (`situations.ts`, `invites.ts`, `emotions.ts`, 05-mind).
-- `src/storage/` — `AppData` in localStorage under `mv2:` keys, backup import/export, Google Drive backup (GIS, `drive.file`; client ID in settings) and auto-backup.
+- `src/data/` — built-in content: exercises, routines, lessons and their order (`lessons.ts`, from docs/design/04-curriculum.md) in English; mind vocabulary in pt-BR (`emotions.ts`, 05-mind). No situations or invites ship: they come from the user's Google Sheet (`src/storage/sheet.ts`) or are written in the app.
+- `src/storage/` — `AppData` in localStorage under `mv2:` keys, backup import/export, Google Drive backup (GIS, `drive.file`; client ID in settings) and auto-backup, the situations sheet (`sheet.ts`: created in Drive from a CSV template, read back as CSV).
 - `src/app/` — `App.tsx` (screen switch), `AppContext` (data, derived record, ticking `now`, `update()` that persists), `nav.tsx` (tab + flow stack; flows are strings like `cycle:1436`), screens in `screens/`, and pure view helpers (`view.ts`, `today.ts`, `cycle.ts`, `progress.ts`, …). Celebrations use the shared `Moment` (≤ 2 s, tap to dismiss).
 - `src/ui/` — small token-only primitives (Button, Sheet, ListRow, StatsBlock…).
 - `src/workout/` — HUD phases, exercise short names/cues, post-workout log; `src/drill/` — the Manobra drill (05-mind); `src/audio/` — Web Audio beeps and the speech coach.
-- `src/dev/` — scenarios and fixtures (dev builds only), UI gallery.
+- `src/dev/` — scenarios and fixtures (dev builds only), UI gallery; `examples/` holds made-up situations and invites the fixtures load as if imported (`noSituations: true` leaves them out).
 - `tests/ux/` — Playwright: DOM rules + axe per scenario, rule self-tests, HUD behaviour, visual baselines.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SEED_INVITES } from '../data/invites';
-import { SEED_SITUATIONS } from '../data/situations';
+import { EXAMPLE_INVITES } from '../dev/examples/invites';
+import { EXAMPLE_SITUATIONS } from '../dev/examples/situations';
 import type { DrillLog, Situation } from '../domain/types';
 import {
   SIGH_CYCLES,
@@ -23,7 +23,7 @@ import {
   yesAndTotalMs,
 } from './drill';
 
-const sit = (id: string, source: Situation['source'] = 'seed', herLine?: string): Situation => ({
+const sit = (id: string, source: Situation['source'] = 'app', herLine?: string): Situation => ({
   id,
   source,
   context: 'c',
@@ -48,6 +48,7 @@ describe('steps', () => {
     expect(drillSteps()).toEqual(['situation', 'elevate', 'notice', 'freeze', 'sigh', 'reply', 'yes-and']);
     expect(drillSteps(true)).toEqual(['situation', 'notice', 'freeze', 'sigh', 'reply', 'yes-and']);
     expect(drillSteps(false, 'reply')).toEqual(['reply', 'yes-and']);
+    expect(drillSteps(true, undefined, false)).toEqual(['situation', 'notice', 'freeze', 'sigh', 'reply']);
     const s = drillSteps();
     expect(nextStep(s, 'situation')).toBe('elevate');
     expect(nextStep(s, 'sigh')).toBe('reply');
@@ -86,8 +87,8 @@ describe('Sim, e…', () => {
   });
 
   it('her line from the situation first, then the invites', () => {
-    const inv = SEED_INVITES.slice(0, 3);
-    expect(yesAndLines(sit('a', 'seed', 'Oi'), inv)).toEqual(['Oi', ...inv.map((i) => i.text)]);
+    const inv = EXAMPLE_INVITES.slice(0, 3);
+    expect(yesAndLines(sit('a', 'app', 'Oi'), inv)).toEqual(['Oi', ...inv.map((i) => i.text)]);
     expect(yesAndLines(sit('a'), inv)).toHaveLength(3);
   });
 });
@@ -107,39 +108,37 @@ describe('choosing', () => {
     expect([...drawn].sort()).toEqual(['e', 'f', 'g']);
   });
 
-  it('personal situations count double', () => {
-    const all = [sit('p', 'personal'), sit('s1'), sit('s2')];
-    const p = practised([]);
-    // Weights: p 2, s1 1, s2 1 → p takes the first half of the draw.
-    expect(pickSituation(all, p, () => 0.49).id).toBe('p');
-    expect(pickSituation(all, p, () => 0.51).id).not.toBe('p');
+  it('a single situation is always the one; sheet and app ones draw alike', () => {
+    expect(pickSituation([sit('a')], practised([drill(1, 'a')]), () => 0.5).id).toBe('a');
+    const all = [sit('x', 'sheet'), sit('y', 'app'), sit('z', 'sheet')];
+    expect([0, 0.4, 0.9].map((r) => pickSituation(all, practised([]), () => r).id)).toEqual(['x', 'y', 'z']);
   });
 
   it('invites: distinct, avoiding the latest drill’s', () => {
     const p = practised([drill(5, 'a', ['i01', 'i02', 'i03'])]);
-    const picked = pickInvites(SEED_INVITES, p, 3, () => 0);
+    const picked = pickInvites(EXAMPLE_INVITES, p, 3, () => 0);
     expect(new Set(picked.map((i) => i.id)).size).toBe(3);
     expect(picked.some((i) => ['i01', 'i02', 'i03'].includes(i.id))).toBe(false);
   });
 });
 
 describe('content', () => {
-  it('built-in content: unique ids, a manobra and two traps each, enough to rotate', () => {
-    const ids = SEED_SITUATIONS.map((s) => s.id);
+  it('the examples (dev fixtures, a guide for the sheet): unique ids, a manobra and two traps each', () => {
+    const ids = EXAMPLE_SITUATIONS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(SEED_SITUATIONS.length).toBeGreaterThanOrEqual(30);
-    for (const s of SEED_SITUATIONS) {
+    expect(EXAMPLE_SITUATIONS.length).toBeGreaterThanOrEqual(30);
+    for (const s of EXAMPLE_SITUATIONS) {
       expect(s.reply.trim()).toBeTruthy();
       expect(s.traps).toHaveLength(2);
       for (const t of s.traps) expect(t.text).not.toBe(s.reply);
     }
-    expect(SEED_INVITES.length).toBeGreaterThanOrEqual(40);
+    expect(EXAMPLE_INVITES.length).toBeGreaterThanOrEqual(40);
   });
 });
 
 describe('replyOptions', () => {
   it('the manobra and every trap, in a shuffled order', () => {
-    const s = SEED_SITUATIONS[0];
+    const s = EXAMPLE_SITUATIONS[0];
     const a = replyOptions(s, () => 0);
     const b = replyOptions(s, () => 0.99);
     expect(a).toHaveLength(3);

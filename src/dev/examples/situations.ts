@@ -1,12 +1,13 @@
 /**
- * Built-in situations for the Manobra drill (docs/design/05-mind.md), pt-BR.
- * Generic and non-identifying on purpose: the repository is public. Personal
- * situations live only in the user's data (Settings → Situations).
+ * Example situations for the Manobra drill (docs/design/05-mind.md), pt-BR:
+ * dev fixtures and a guide to what to write in the sheet. Not content: the
+ * app ships none, the drill rehearses only the user's own situations. Made
+ * up and generic on purpose (the repository is public).
  *
  * Each has the manobra (`reply`) and two traps, labelled by desvio.
  */
 
-import type { Situation, Trap } from '../domain/types';
+import type { Situation, Trap } from '../../domain/types';
 
 type Seed = Omit<Situation, 'source' | 'traps'> & { traps: [Trap, Trap] };
 
@@ -341,4 +342,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-export const SEED_SITUATIONS: readonly Situation[] = SEEDS.map((s) => ({ ...s, source: 'seed' }));
+export const EXAMPLE_SITUATIONS: readonly Situation[] = SEEDS.map((s) => ({ ...s, source: 'sheet' }));

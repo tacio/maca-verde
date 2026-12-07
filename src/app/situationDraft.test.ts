@@ -13,7 +13,7 @@ describe('situation drafts', () => {
     const r = buildSituation(d, 'p-1', 9);
     expect(r).toEqual({
       ok: true,
-      situation: { id: 'p-1', source: 'personal', context: 'Ela chega', reply: 'Quer desabafar?', traps: [{ text: 'Não esquenta', desvio: 'invalidate' }], createdUnix: 9 },
+      situation: { id: 'p-1', source: 'app', context: 'Ela chega', reply: 'Quer desabafar?', traps: [{ text: 'Não esquenta', desvio: 'invalidate' }], createdUnix: 9 },
     });
     if (r.ok) expect(buildSituation(draftFromSituation(r.situation), 'p-1', 9)).toEqual(r);
   });

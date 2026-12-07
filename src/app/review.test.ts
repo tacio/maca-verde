@@ -31,7 +31,7 @@ describe('evening review', () => {
     expect(r.ok && r.review.situationId).toBe('p-1');
     expect(r.ok && r.situation).toEqual({
       id: 'p-1',
-      source: 'personal',
+      source: 'app',
       context: 'Ela mudou o plano',
       reply: 'Fiquei frustrado. Podemos combinar antes?',
       traps: [{ text: 'Você sempre muda tudo', desvio: 'judge' }],

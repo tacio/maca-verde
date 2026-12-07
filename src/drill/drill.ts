@@ -10,8 +10,6 @@
  * Pure; unit-tested in drill.test.ts.
  */
 
-import { SEED_INVITES } from '../data/invites';
-import { SEED_SITUATIONS } from '../data/situations';
 import type { Desvio, DrillLog, Invite, Situation } from '../domain/types';
 
 export const DRILL_STEPS = ['situation', 'elevate', 'notice', 'freeze', 'sigh', 'reply', 'yes-and'] as const;
@@ -27,9 +25,12 @@ export const isTimed = (s: DrillStep): boolean => TIMED_STEPS.includes(s);
 export const ELEVATE_SECONDS = 30;
 export const FREEZE_SECONDS = 20;
 
-/** The drill's steps (after a workout: without Elevate), starting at `from`. */
-export function drillSteps(afterWorkout = false, from?: DrillStep): DrillStep[] {
-  const all = DRILL_STEPS.filter((s) => !(afterWorkout && s === 'elevate'));
+/**
+ * The drill's steps (after a workout: without Elevate; with nothing to answer:
+ * without Sim, e…), starting at `from`.
+ */
+export function drillSteps(afterWorkout = false, from?: DrillStep, yesAnd = true): DrillStep[] {
+  const all = DRILL_STEPS.filter((s) => !(afterWorkout && s === 'elevate') && (yesAnd || s !== 'yes-and'));
   const i = from ? all.indexOf(from) : 0;
   return all.slice(Math.max(0, i));
 }
@@ -182,13 +183,9 @@ export function practised(drills: readonly DrillLog[]): Practised {
   return { last, latestSituation: latest?.scenarioId, latestInvites: latest?.inviteIds ?? [] };
 }
 
-/** Personal situations count double in the draw. */
-export const PERSONAL_WEIGHT = 2;
-
 /**
  * The situation to rehearse: never the latest one (when there's a choice),
- * among the least recently practised third (at least 3), drawn with personal
- * ones counting double.
+ * drawn among the least recently practised third (at least 3).
  */
 export function pickSituation(all: readonly Situation[], p: Practised, rand: () => number = Math.random): Situation {
   const pool = all.length > 1 ? all.filter((s) => s.id !== p.latestSituation) : [...all];
@@ -198,14 +195,7 @@ export function pickSituation(all: readonly Situation[], p: Practised, rand: () 
   // Ties at the cut stay in: every never-practised situation can be drawn.
   const cut = lastOf(oldest[n - 1]);
   const candidates = oldest.filter((s, i) => i < n || lastOf(s) === cut);
-  const weight = (s: Situation) => (s.source === 'personal' ? PERSONAL_WEIGHT : 1);
-  const total = candidates.reduce((t, s) => t + weight(s), 0);
-  let r = rand() * total;
-  for (const s of candidates) {
-    r -= weight(s);
-    if (r < 0) return s;
-  }
-  return candidates[candidates.length - 1];
+  return candidates[Math.min(candidates.length - 1, Math.floor(rand() * candidates.length))];
 }
 
 /** `n` distinct invites, avoiding the latest drill's when there are enough. */
@@ -216,10 +206,6 @@ export function pickInvites(all: readonly Invite[], p: Practised, n = YES_AND_IN
   while (out.length < n && pool.length) out.push(pool.splice(Math.min(pool.length - 1, Math.floor(rand() * pool.length)), 1)[0]);
   return out;
 }
-
-/** Built-in and personal content together. */
-export const allSituations = (personal: readonly Situation[]): Situation[] => [...personal, ...SEED_SITUATIONS];
-export const allInvites = (personal: readonly Invite[]): Invite[] => [...personal, ...SEED_INVITES];
 
 /* --- the reply ------------------------------------------------------------------ */
 

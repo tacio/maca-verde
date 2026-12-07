@@ -93,12 +93,17 @@ export interface Trap {
 }
 
 /**
- * A situation to rehearse in the drill. Built-in ones (`seed`) are generic;
- * personal ones live only in the user's data (the repo is public).
+ * Where a situation or invite came from: written in the app (editor, evening
+ * review) or imported from the user's Google Sheet (storage/sheet.ts; an
+ * import replaces every `sheet` one). The app ships none: they live only in
+ * the user's data (the repo is public).
  */
+export type ContentSource = 'app' | 'sheet';
+
+/** A situation to rehearse in the drill. */
 export interface Situation {
   id: string;
-  source: 'seed' | 'personal';
+  source: ContentSource;
   /** What's going on. */
   context: string;
   /** What she says, when there's a line. */
@@ -116,7 +121,7 @@ export interface Situation {
 /** A short offer she might make, answered aloud with "Sim, e…". */
 export interface Invite {
   id: string;
-  source: 'seed' | 'personal';
+  source: ContentSource;
   text: string;
   createdUnix?: number;
 }
@@ -395,7 +400,7 @@ export interface AppData {
   lessons: LessonLog[];
   /** Custom routines (built-ins live in src/data/routines.ts). */
   routines: WorkoutRoutine[];
-  /** Personal situations and invites (built-ins live in src/data); never in the repo. */
+  /** The user's situations and invites (none built in); never in the repo. */
   situations: Situation[];
   invites: Invite[];
   reviews: ReviewLog[];

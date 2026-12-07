@@ -72,7 +72,7 @@ export function buildSituation(
   if (problems.length || !d.desvio) return { ok: false, problems };
   const s: Situation = {
     id,
-    source: 'personal',
+    source: 'app',
     context: t(d.context),
     reply: t(d.reply),
     traps: [{ text: t(d.usual), desvio: d.desvio }, ...(t(d.other) && d.otherDesvio ? [{ text: t(d.other), desvio: d.otherDesvio }] : [])],

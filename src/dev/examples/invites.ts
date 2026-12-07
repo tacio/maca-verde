@@ -1,10 +1,10 @@
 /**
- * Built-in invites for the "Sim, e…" round (docs/design/05-mind.md), pt-BR:
- * everyday bids and openers to a disagreement. Generic on purpose; personal
- * invites live only in the user's data.
+ * Example invites for the "Sim, e…" round (docs/design/05-mind.md), pt-BR:
+ * everyday bids and openers to a disagreement. Dev fixtures and a guide to
+ * what to write; the app ships none. Made up and generic on purpose.
  */
 
-import type { Invite } from '../domain/types';
+import type { Invite } from '../../domain/types';
 
 const TEXTS = [
   // Everyday bids.
@@ -51,4 +51,4 @@ const TEXTS = [
   'Tô cansada de ser sempre eu a lembrar das coisas.',
 ];
 
-export const SEED_INVITES: readonly Invite[] = TEXTS.map((text, i) => ({ id: `i${String(i + 1).padStart(2, '0')}`, source: 'seed', text }));
+export const EXAMPLE_INVITES: readonly Invite[] = TEXTS.map((text, i) => ({ id: `i${String(i + 1).padStart(2, '0')}`, source: 'sheet', text }));

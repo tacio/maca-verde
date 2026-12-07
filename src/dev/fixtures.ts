@@ -35,6 +35,8 @@ import { knownBefore } from '../domain/curriculum';
 import { CURRICULUM } from '../data/lessons';
 import type { AppData, Desvio, DayPlan, Noticed, PlanItem, Situation, WorkoutItem, WorkoutRoutine, WorkoutSession } from '../domain/types';
 import { emptyData, toStorageEntries } from '../storage/store';
+import { EXAMPLE_INVITES } from './examples/invites';
+import { EXAMPLE_SITUATIONS } from './examples/situations';
 
 export interface FixtureOptions {
   history: string;
@@ -53,6 +55,8 @@ export interface FixtureOptions {
    * every lesson logged on the setup day, so plans follow the routine rotation.
    */
   curriculum?: boolean;
+  /** Leave out the example situations and invites (as if the sheet were never imported). */
+  noSituations?: boolean;
 }
 
 export interface Fixture {
@@ -86,6 +90,12 @@ export function buildFixture(opts: FixtureOptions): Fixture {
   data.settings.config = { ...cfg };
   data.settings.anchor = opts.anchor ?? 'After coffee';
   if (!opts.cleanCycleDue) data.settings.cleanCycleShown = cycleOf(today) - 1;
+
+  // The drill's content: the examples, as if imported from the user's sheet.
+  if (!opts.noSituations) {
+    data.situations = EXAMPLE_SITUATIONS.map((x) => structuredClone(x));
+    data.invites = EXAMPLE_INVITES.map((x) => structuredClone(x));
+  }
 
   // Lessons: a graduated user learned everything on the setup day.
   if (!opts.curriculum) {
@@ -266,10 +276,10 @@ function addCustomRoutine(data: AppData): void {
   data.routines.push(structuredClone(CUSTOM_ROUTINE));
 }
 
-/** A generic personal situation and invite (made up: fixtures are committed to a public repo). */
+/** A situation and invite written in the app (made up: fixtures are committed to a public repo). */
 export const PERSONAL_SITUATION: Situation = {
   id: 'p-fixture',
-  source: 'personal',
+  source: 'app',
   context: 'Ela conta que vai mudar a rotina da manhã e você acha que não vai dar certo.',
   herLine: 'A partir de amanhã vou acordar às cinco pra correr.',
   reply: 'Que coragem! Quer que eu deixe o café pronto?',
@@ -303,7 +313,7 @@ function addMindReviews(data: AppData, f: Fixture): void {
 
 function addPersonalMind(data: AppData): void {
   data.situations.push(structuredClone(PERSONAL_SITUATION));
-  data.invites.push({ id: 'pi-fixture', source: 'personal', text: 'Quero aprender a tocar violão.', createdUnix: 0 });
+  data.invites.push({ id: 'pi-fixture', source: 'app', text: 'Quero aprender a tocar violão.', createdUnix: 0 });
 }
 
 export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
@@ -715,10 +725,23 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     screen: 'progress',
   },
   'settings-situations': {
-    description: 'Settings → Situations: one personal situation and invite, import, built-in counts',
+    description: 'Settings → Situations: the sheet imported (examples), Import from Drive, one situation and invite written here',
     fixture: { history: STANDARD, today: TODAY },
-    tweak: addPersonalMind,
+    tweak: (data) => {
+      addPersonalMind(data);
+      data.settings.drive.clientId = 'dev.apps.googleusercontent.com';
+    },
     screen: 'settings-situations',
+  },
+  'settings-situations-empty': {
+    description: 'Settings → Situations before anything: Drive not set up (Open Data), nothing written here',
+    fixture: { history: STANDARD, today: TODAY, noSituations: true },
+    screen: 'settings-situations',
+  },
+  'drill-empty': {
+    description: 'Manobra drill with no situations yet (the app ships none): Add situations',
+    fixture: { history: STANDARD, today: TODAY, noSituations: true },
+    screen: 'drill',
   },
   'settings-situation-edit': {
     description: 'Settings → Situations → edit a personal situation (pt-BR fields, desvio chips)',
