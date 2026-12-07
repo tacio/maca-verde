@@ -75,6 +75,8 @@ The three **desvios**, with their tells and what replaces them:
 5. **Reply**: the manobra and the traps, shuffled. Picking one reveals every option's desvio.
 6. **Sim, e…**: up to 4 prompts (her line, then 3 invites), each 3 s to read and 9 s to answer **aloud**. The round runs on its own; then Finish. With no line and no invites, the drill ends at Reply.
 
+**Planning needs 10 situations.** With fewer, the drill would repeat too soon to rehearse anything, so it can't enter a plan: the engine suggests none, template slots lose their drill, the day and template editors only let a planned one be taken out ("Drills need 10 situations · you have N"), and a cycle with a saved draft holding a drill can't be approved until it's removed. Plans approved before keep their drills (the record never depends on today's situations), and a drill can still be opened by hand.
+
 Situations are chosen among the least recently practised, never the last one. With none yet, the drill shows "No situations yet" and leads to Settings → Situations.
 
 ### Situations and invites

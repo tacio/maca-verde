@@ -184,7 +184,14 @@ export function suggestTargets(routineId: string, history: WorkoutSession[], cus
  * mind practices: 3 mood checks, 1 Manobra drill, the evening review, and
  * Olhar de fora on the cycle's first day.
  */
-export function suggestDay(day: number, history: WorkoutSession[], cfg: DayConfig, known: ReadonlySet<string> = new Set()): PlanItem[] {
+export function suggestDay(
+  day: number,
+  history: WorkoutSession[],
+  cfg: DayConfig,
+  known: ReadonlySet<string> = new Set(),
+  /** Whether the Manobra drill can be planned (plan.ts → canPlanDrill). */
+  drill = true,
+): PlanItem[] {
   const before = history.filter((s) => fromUnix(s.endUnix, cfg) < dayStart(day, cfg));
   const items: PlanItem[] = [];
   const id = () => `${day}-${items.length}`;
@@ -197,7 +204,7 @@ export function suggestDay(day: number, history: WorkoutSession[], cfg: DayConfi
     items.push({ id: id(), kind: 'workout', routineId, targets: suggestTargets(routineId, before) });
   }
   items.push({ id: id(), kind: 'mood', count: DEFAULT_MOOD_COUNT });
-  items.push({ id: id(), kind: 'drill', count: DEFAULT_DRILL_COUNT });
+  if (drill) items.push({ id: id(), kind: 'drill', count: DEFAULT_DRILL_COUNT });
   items.push({ id: id(), kind: 'review' });
   if (day % 10 === 0) items.push({ id: id(), kind: 'reappraisal' });
   return items;

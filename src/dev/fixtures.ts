@@ -474,6 +474,15 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
     description: "Today done, next cycle (1436) starts in 2 days and isn't approved",
     fixture: { history: '.' + run(18) + 'D', today: 14358 },
   },
+  'cycle-few-situations': {
+    description: 'Approving 1436 with 3 situations: the pre-fill plans no drills; a saved day with one blocks approval',
+    fixture: { history: '.' + run(18) + 'D', today: 14358 },
+    tweak: (data, f) => {
+      data.situations = data.situations.slice(0, 3);
+      data.plans.push({ day: 14362, items: [{ id: '14362-0', kind: 'rest', restKind: 'silence', durationSeconds: 900 }, { id: '14362-1', kind: 'drill', count: 1 }], updatedUnix: f.now - 600 });
+    },
+    screen: 'cycle',
+  },
   'cycle-approve': {
     description: 'Approve the next cycle (1436), pre-filled, 2 days before it starts; one justified miss to look back on',
     fixture: { history: '.' + run(14) + 'M' + run(3) + 'D', today: 14358 },
@@ -503,6 +512,14 @@ export const FIXTURE_SCENARIOS: Record<string, FixtureScenario> = {
       tomorrow.items.splice(1, 0, { id: `${TODAY + 1}-r`, kind: 'rest', restKind: 'silence', durationSeconds: 900 });
       const end = f.now - 3600;
       data.rests.push({ id: 'r-today', restKind: 'silence', startUnix: end - 600, endUnix: end, durationSeconds: 600, completedFull: true });
+    },
+    screen: 'day-edit',
+  },
+  'day-edit-few-situations': {
+    description: 'Day editor on tomorrow with 3 situations: its drill can only be taken out (needs 10), Save says why',
+    fixture: { history: STANDARD, today: TODAY },
+    tweak: (data) => {
+      data.situations = data.situations.slice(0, 3);
     },
     screen: 'day-edit',
   },

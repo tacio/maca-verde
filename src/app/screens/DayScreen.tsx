@@ -4,7 +4,7 @@ import { WORKOUT_ROUTINES } from '../../data/routines';
 import { FOCUS_ROUTINE, findRoutine, focusOfDay } from '../../domain/engine';
 import { basicsId, curriculumComplete, knownBefore, knownPrefix, nextLesson, unknownExercises } from '../../domain/curriculum';
 import { exerciseName } from '../../workout/exerciseCues';
-import { approvalFor, canEditDay, dayStartUnix, findPlan, saveDayPlan } from '../../domain/plan';
+import { MIN_SITUATIONS, approvalFor, canEditDay, dayStartUnix, findPlan, saveDayPlan } from '../../domain/plan';
 import type { TargetMetric } from '../../domain/types';
 import { MAX_MOOD_COUNT } from '../../domain/record';
 import { nowUnix } from '../../time/clock';
@@ -20,7 +20,7 @@ import { Stepper } from '../../ui/Stepper';
 import { inputClass } from '../../ui/TextField';
 import { cx } from '../../ui/cx';
 import { useApp } from '../AppContext';
-import { cycleDrafts, draftForDay, unlearnedIn, withDrafts } from '../cycle';
+import { cycleDrafts, draftForDay, drillLockText, drillPlannable, unlearnedIn, withDrafts } from '../cycle';
 import {
   METRIC_LABEL,
   PROBLEM_TEXT,
@@ -129,10 +129,13 @@ function DayEditor({ day, blank }: { day: number; blank?: boolean }) {
     }
     return null;
   })();
-  const canSave = result.ok && !lessonProblem;
+  // 05-mind: a drill can be planned only with enough situations (one planned earlier can be taken out).
+  const drillProblem = draft.drill > 0 && !drillPlannable(data) ? drillLockText(data) : null;
+  const problem = lessonProblem ?? drillProblem;
+  const canSave = result.ok && !problem;
 
   const save = () => {
-    if (!result.ok || lessonProblem) return;
+    if (!result.ok || problem) return;
     update((d) => {
       const r = saveDayPlan(d.plans, day, result.items, nowUnix(), cfg);
       return r.ok ? { ...d, plans: r.plans } : d;
@@ -145,7 +148,7 @@ function DayEditor({ day, blank }: { day: number; blank?: boolean }) {
     <div className="flex flex-col gap-2">
       {!canSave && (
         <p id={reasonId} className="text-center text-sm text-ink-muted">
-          {result.ok ? lessonProblem : PROBLEM_TEXT[result.problems[0]]}
+          {result.ok ? problem : PROBLEM_TEXT[result.problems[0]]}
         </p>
       )}
       <Button variant="primary" full disabled={!canSave} aria-describedby={canSave ? undefined : reasonId} onClick={save}>
@@ -193,6 +196,8 @@ export function DraftEditor({
   // While learning, a new workout is the Basics of what's known; none before the first lesson.
   const n = known === undefined ? 0 : knownPrefix(known);
   const newRoutine = learning ? (n > 0 ? basicsId(n) : undefined) : FOCUS_ROUTINE[focusOfDay(day)];
+  // 05-mind: no drill without enough situations; one planned earlier can still be taken out.
+  const drill = drillPlannable(data);
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -241,8 +246,8 @@ export function DraftEditor({
           label="Manobra drills"
           value={draft.drill}
           min={0}
-          max={10}
-          hint={draft.drill === 0 ? 'Not planned' : undefined}
+          max={drill ? 10 : draft.drill}
+          hint={!drill ? `Needs ${MIN_SITUATIONS} situations` : draft.drill === 0 ? 'Not planned' : undefined}
           onChange={(drill) => setDraft((d) => ({ ...d, drill }))}
         />
         <Checkbox checked={!!draft.review} onChange={(review) => setDraft((d) => ({ ...d, review }))}>

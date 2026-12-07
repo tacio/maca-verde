@@ -6,7 +6,7 @@ import { FullScreen } from '../../../ui/FullScreen';
 import { ListRow } from '../../../ui/ListRow';
 import { Sheet } from '../../../ui/Sheet';
 import { useApp } from '../../AppContext';
-import { targetCycle } from '../../cycle';
+import { drillLockText, drillPlannable, targetCycle } from '../../cycle';
 import { PROBLEM_TEXT, draftFromItems, draftToItems, type DayDraft } from '../../dayDraft';
 import { useNav } from '../../nav';
 import { daySummary } from '../../view';
@@ -101,7 +101,8 @@ export function TemplateSlotScreen({ slot }: { slot: number }) {
   const [draft, setDraft] = useState<DayDraft>(() => draftFromItems(data.template[slot] ?? [], cfg));
   const result = draftToItems(draft, slot, cfg);
   const empty = !result.ok && result.problems.length === 1 && result.problems[0] === 'empty';
-  const reason = result.ok || empty ? null : PROBLEM_TEXT[result.problems[0]];
+  // 05-mind: no drill in a slot without enough situations (one saved earlier can be taken out).
+  const reason = result.ok || empty ? (draft.drill > 0 && !drillPlannable(data) ? drillLockText(data) : null) : PROBLEM_TEXT[result.problems[0]];
   const reasonId = useId();
   // New workouts follow the rotation of the next cycle's day in this slot.
   const focusDay = targetCycle(data.cycles, record.today) * 10 + slotOf(slot);

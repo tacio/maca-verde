@@ -142,6 +142,7 @@ Entry: a card on Today from 3 days before the next cycle starts, and Plan → "N
 - Pre-filled from the template (slot = last digit); empty slots get the engine's suggestion (P3).
 - Tap a day → day editor (J3).
 - Look-back row first (P5). Approval is one explicit action.
+- Under 10 situations ([05-mind](05-mind.md)) the pre-fill plans no drills; a saved day holding one reads "Remove the drill" and blocks approval ("Day 362: drills need 10 situations · you have 3").
 
 ### J3 — Edit a day
 
@@ -167,6 +168,7 @@ Entry: a card on Today from 3 days before the next cycle starts, and Plan → "N
 - Locked days open read-only with "Locked since 359.0000".
 - "+ Workout" adds another workout item (several per day allowed); "+ Rest" adds a rest item with a kind (meditation, silence, …) and a duration (e.g. `.0104` = 15 min).
 - Save is disabled while the day has no items ("Plan at least one thing — rest counts").
+- Under 10 situations the drill stepper can only go down ("Needs 10 situations"), and Save ("Drills need 10 situations · you have 3") is disabled while a drill is planned. The template slot editor follows the same rule.
 
 ### J4 — Today, workout, log
 

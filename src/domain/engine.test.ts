@@ -134,6 +134,10 @@ describe('suggestions', () => {
     expect(validatePlanItems(items)).toEqual([]);
   });
 
+  it('no drill when it can’t be planned (too few situations)', () => {
+    expect(suggestDay(14357, [], CFG, ALL, false).map((i) => i.kind)).toEqual(['workout', 'mood', 'review']);
+  });
+
   it('Olhar de fora on the first day of each cycle only', () => {
     expect(suggestDay(14360, [], CFG, ALL).at(-1)).toEqual({ id: '14360-4', kind: 'reappraisal' });
     expect(suggestDay(14361, [], CFG, ALL).some((i) => i.kind === 'reappraisal')).toBe(false);

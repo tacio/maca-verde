@@ -45,6 +45,16 @@ export function slotOf(day: number): number {
 
 /* --- validation --------------------------------------------------------- */
 
+/**
+ * The Manobra drill can be planned (suggested, added in an editor, approved)
+ * only once the user has this many situations (05-mind): fewer would repeat
+ * too soon to rehearse anything. Plans saved before keep theirs (a stored
+ * plan stays valid: the record never depends on today's situations).
+ */
+export const MIN_SITUATIONS = 10;
+
+export const canPlanDrill = (situations: number): boolean => situations >= MIN_SITUATIONS;
+
 export type PlanProblem =
   | 'empty'
   | 'duplicate_mood'

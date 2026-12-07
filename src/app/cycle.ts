@@ -12,9 +12,11 @@ import { cycleOf, type DayConfig } from '../time/daykeep';
 import { findRoutine, suggestDay } from '../domain/engine';
 import { curriculumComplete, isBasicsId, knownBefore, unknownExercises } from '../domain/curriculum';
 import {
+  MIN_SITUATIONS,
   approvalFor,
   approveCycle,
   canEditDay,
+  canPlanDrill,
   cycleDays,
   emptyTemplate,
   findPlan,
@@ -50,16 +52,28 @@ export function withDrafts(plans: DayPlan[], drafts: DayPlan[]): DayPlan[] {
   return [...plans.filter((p) => !days.has(p.day)), ...drafts];
 }
 
+/** Whether the Manobra drill can be planned with the user's situations (plan.ts → MIN_SITUATIONS). */
+export const drillPlannable = (data: Pick<AppData, 'situations'>): boolean => canPlanDrill(data.situations.length);
+
+/** Why a drill can't be planned, e.g. "Drills need 10 situations · you have 3". */
+export const drillLockText = (data: Pick<AppData, 'situations'>): string =>
+  `Drills need ${MIN_SITUATIONS} situations · you have ${data.situations.length}`;
+
 /**
  * The template the pre-fill may use: none while the curriculum runs (a copied
- * lesson would re-teach, P14), and never a slot holding a lesson or a Basics
- * workout (curriculum-only items).
+ * lesson would re-teach, P14), never a slot holding a lesson or a Basics
+ * workout (curriculum-only items), and no drills without enough situations.
  */
 export function usableTemplate(data: AppData, cycle: number, now: number, cfg: DayConfig): Template {
   const first = cycleDays(cycle).find((d) => canEditDay(d, now, cfg)) ?? cycle * 10;
   if (!curriculumComplete(knownBefore(first, data.plans, data.lessons, cfg))) return emptyTemplate();
+  const drill = drillPlannable(data);
   return data.template.map((slot) =>
-    slot.some((i) => i.kind === 'learn' || (i.kind === 'workout' && isBasicsId(i.routineId))) ? [] : slot,
+    slot.some((i) => i.kind === 'learn' || (i.kind === 'workout' && isBasicsId(i.routineId)))
+      ? []
+      : drill
+        ? slot
+        : slot.filter((i) => i.kind !== 'drill'),
   );
 }
 
@@ -69,7 +83,7 @@ export function usableTemplate(data: AppData, cycle: number, now: number, cfg: D
  */
 export function cycleDrafts(data: AppData, cycle: number, now: number, cfg: DayConfig): DayPlan[] {
   const suggest = (d: number, earlier: DayPlan[]) =>
-    suggestDay(d, data.sessions, cfg, knownBefore(d, withDrafts(data.plans, earlier), data.lessons, cfg));
+    suggestDay(d, data.sessions, cfg, knownBefore(d, withDrafts(data.plans, earlier), data.lessons, cfg), drillPlannable(data));
   return prefillCycle(cycle, usableTemplate(data, cycle, now, cfg), data.plans, suggest, now, cfg);
 }
 
@@ -103,6 +117,15 @@ export function unlearnedDays(data: AppData, drafts: DayPlan[], now: number, cfg
     .sort((a, b) => a.day - b.day);
 }
 
+/** Unstarted days among `drafts` holding a drill while there aren't enough situations to plan one, oldest first. */
+export function drillLockedDays(data: AppData, drafts: DayPlan[], now: number, cfg: DayConfig): number[] {
+  if (drillPlannable(data)) return [];
+  return drafts
+    .filter((p) => canEditDay(p.day, now, cfg) && p.items.some((i) => i.kind === 'drill'))
+    .map((p) => p.day)
+    .sort((a, b) => a - b);
+}
+
 /** The plan a day editor starts from: the saved plan, else the cycle pre-fill for that day. */
 export function draftForDay(data: AppData, day: number, now: number, cfg: DayConfig): PlanItem[] {
   const saved = findPlan(data.plans, day);
@@ -117,7 +140,7 @@ export function invalidDraftDays(drafts: DayPlan[]): number[] {
 
 export type ApproveDraftsResult =
   | { ok: true; data: AppData; onTime: boolean; days: number[] }
-  | { ok: false; error: 'already_approved' | 'started' | 'invalid_plans' | 'unlearned'; days: number[] };
+  | { ok: false; error: 'already_approved' | 'started' | 'invalid_plans' | 'unlearned' | 'drill_situations'; days: number[] };
 
 /**
  * Save the cycle's unsaved pre-filled days, approve the cycle and, if asked,
@@ -134,6 +157,8 @@ export function approveWithDrafts(
   const drafts = cycleDrafts(data, cycle, now, cfg);
   const unlearned = unlearnedDays(data, drafts, now, cfg);
   if (unlearned.length) return { ok: false, error: 'unlearned', days: unlearned.map((u) => u.day) };
+  const drillLocked = drillLockedDays(data, drafts, now, cfg);
+  if (drillLocked.length) return { ok: false, error: 'drill_situations', days: drillLocked };
   for (const draft of drafts) {
     if (findPlan(plans, draft.day)) continue;
     const r = saveDayPlan(plans, draft.day, draft.items, now, cfg);

@@ -8,7 +8,7 @@ import { Checkbox } from '../../ui/Checkbox';
 import { ListRow } from '../../ui/ListRow';
 import { cx } from '../../ui/cx';
 import { useApp } from '../AppContext';
-import { approveWithDrafts, cycleDrafts, cycleRowSummary, lookBack, unlearnedDays, type LookBack } from '../cycle';
+import { approveWithDrafts, cycleDrafts, cycleRowSummary, drillLockText, drillLockedDays, lookBack, unlearnedDays, type LookBack } from '../cycle';
 import { exerciseName } from '../../workout/exerciseCues';
 import { DayCell } from '../DayCell';
 import { Moment } from '../Moment';
@@ -66,6 +66,8 @@ export function CycleEditor({ cycle, layout, onFinish, approveLabel = 'Approve c
   const unlearned = approval ? [] : unlearnedDays(data, drafts, now, cfg).filter((u) => !invalid.includes(u.day));
   const unlearnedOf = (day: number) => unlearned.find((u) => u.day === day);
   const learnFirst = (day: number) => `Learn ${exerciseName(unlearnedOf(day)!.exerciseIds[0]).toLowerCase()} first`;
+  // 05-mind: a drill can be planned only with enough situations.
+  const drillLocked = approval ? [] : drillLockedDays(data, drafts, now, cfg).filter((d) => !invalid.includes(d) && !unlearnedOf(d));
 
   let subtitle: ReactNode;
   if (approval) subtitle = `Approved at ${shortStamp(approval.approvedUnix, cfg)}`;
@@ -97,7 +99,9 @@ export function CycleEditor({ cycle, layout, onFinish, approveLabel = 'Approve c
           ? 'This cycle has fully started.'
           : result?.error === 'unlearned'
             ? 'Some workouts use exercises not learned yet.'
-            : 'Some days need a plan first.',
+            : result?.error === 'drill_situations'
+              ? `${drillLockText(data)}.`
+              : 'Some days need a plan first.',
       );
   };
 
@@ -107,6 +111,8 @@ export function CycleEditor({ cycle, layout, onFinish, approveLabel = 'Approve c
       ? `Day ${shortDay(invalid[0], 3)} needs a plan`
       : unlearned.length
         ? `Day ${shortDay(unlearned[0].day, 3)}: ${learnFirst(unlearned[0].day).replace(/^L/, 'l')}`
+        : drillLocked.length
+        ? `Day ${shortDay(drillLocked[0], 3)}: ${drillLockText(data).replace(/^D/, 'd')}`
         : unstarted.length === 0
         ? 'Nothing left to approve'
         : null);
@@ -152,7 +158,7 @@ export function CycleEditor({ cycle, layout, onFinish, approveLabel = 'Approve c
                 // Started days outside this plan (onboarding, late approval) are left out.
                 if (started && !plan) return null;
                 const sum = plan ? cycleRowSummary(plan.items, cfg, data.routines) : null;
-                const bad = invalid.includes(day) || !!unlearnedOf(day);
+                const bad = invalid.includes(day) || !!unlearnedOf(day) || drillLocked.includes(day);
                 return (
                   <li key={day}>
                     <ListRow
@@ -162,7 +168,15 @@ export function CycleEditor({ cycle, layout, onFinish, approveLabel = 'Approve c
                         </span>
                       }
                       title={
-                        started ? (sum?.title ?? 'Started') : invalid.includes(day) ? 'Needs a plan' : unlearnedOf(day) ? learnFirst(day) : sum!.title
+                        started
+                          ? (sum?.title ?? 'Started')
+                          : invalid.includes(day)
+                            ? 'Needs a plan'
+                            : unlearnedOf(day)
+                              ? learnFirst(day)
+                              : drillLocked.includes(day)
+                                ? 'Remove the drill'
+                                : sum!.title
                       }
                       muted={started || bad}
                       trailing={

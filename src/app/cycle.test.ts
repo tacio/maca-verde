@@ -6,7 +6,19 @@ import { TABATA_ROUTINE_ID } from '../domain/engine';
 import type { AppData, PlanItem } from '../domain/types';
 import { emptyData } from '../storage/store';
 import { buildFixture } from '../dev/fixtures';
-import { approveWithDrafts, cycleDrafts, cycleRowSummary, draftForDay, firstPlanDays, lookBack, targetCycle, unlearnedDays, unlearnedIn } from './cycle';
+import {
+  approveWithDrafts,
+  cycleDrafts,
+  cycleRowSummary,
+  draftForDay,
+  drillLockText,
+  drillLockedDays,
+  firstPlanDays,
+  lookBack,
+  targetCycle,
+  unlearnedDays,
+  unlearnedIn,
+} from './cycle';
 
 const cfg = DEFAULT_CONFIG;
 const at = (day: number, frac: number) => dayStartUnix(day, cfg) + Math.floor(frac * cfg.dayLength);
@@ -105,6 +117,48 @@ describe('approveWithDrafts', () => {
     const f = buildFixture({ history: '.' + 'D'.repeat(15) + 'T', today: 14355, approveNext: true });
     expect(approvalFor(f.data.cycles, 1436)).toBeDefined();
     expect(approveWithDrafts(f.data, 1436, f.now, cfg, false)).toMatchObject({ ok: false, error: 'already_approved' });
+  });
+});
+
+describe('drills need 10 situations (05-mind)', () => {
+  const few = (n: number) => {
+    const f = buildFixture({ history: '.' + 'D'.repeat(15) + 'T', today: 14355 });
+    f.data.situations = f.data.situations.slice(0, n);
+    return f;
+  };
+  const hasDrill = (items: PlanItem[]) => items.some((i) => i.kind === 'drill');
+
+  it('the pre-fill plans a drill from 10 situations on, none below', () => {
+    expect(cycleDrafts(few(10).data, 1436, few(10).now, cfg).every((p) => hasDrill(p.items))).toBe(true);
+    const f = few(9);
+    expect(cycleDrafts(f.data, 1436, f.now, cfg).some((p) => hasDrill(p.items))).toBe(false);
+    expect(approveWithDrafts(f.data, 1436, f.now, cfg, false).ok).toBe(true);
+    expect(drillLockText(f.data)).toBe('Drills need 10 situations · you have 9');
+  });
+
+  it('a template slot loses its drill; a slot that was only a drill falls back to the suggestion', () => {
+    const f = few(3);
+    f.data.template[1] = [
+      { id: 't-0', kind: 'rest', restKind: 'silence', durationSeconds: 900 },
+      { id: 't-1', kind: 'drill', count: 2 },
+    ];
+    f.data.template[2] = [{ id: 't-0', kind: 'drill', count: 1 }];
+    const drafts = cycleDrafts(f.data, 1436, f.now, cfg);
+    expect(drafts[1].items.map((i) => i.kind)).toEqual(['rest']);
+    expect(drafts[2].items.map((i) => i.kind)).toEqual(['workout', 'mood', 'review']);
+  });
+
+  it('approval is refused while a saved draft holds a drill', () => {
+    const f = few(3);
+    f.data.plans.push({ day: 14362, items: [{ id: '14362-0', kind: 'drill', count: 1 }], updatedUnix: f.now });
+    expect(drillLockedDays(f.data, cycleDrafts(f.data, 1436, f.now, cfg), f.now, cfg)).toEqual([14362]);
+    expect(approveWithDrafts(f.data, 1436, f.now, cfg, false)).toEqual({ ok: false, error: 'drill_situations', days: [14362] });
+  });
+
+  it('plans already approved keep their drills: the record doesn’t depend on today’s situations', () => {
+    const f = few(0);
+    expect(f.data.plans.filter((p) => p.day <= 14359).every((p) => hasDrill(p.items))).toBe(true);
+    expect(isDayPlanned(14356, f.data.cycles, f.data.plans, cfg)).toBe(true);
   });
 });
 

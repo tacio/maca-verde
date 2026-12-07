@@ -129,6 +129,10 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
     expect(r.todayEval.status).toBe('done');
     expect(r.days[r.days.length - 1].day).toBe(14359); // nothing planned for cycle 1436
   },
+  'cycle-few-situations': (r) => {
+    expect(r.today).toBe(14358);
+    expect(r.days[r.days.length - 1].day).toBe(14359); // cycle 1436 not approved
+  },
   'cycle-approve': (r) => {
     expect(r.today).toBe(14358);
     expect(r.days[r.days.length - 1].day).toBe(14359); // cycle 1436 not planned yet
@@ -155,6 +159,7 @@ const EXPECT: Record<string, (r: RecordSummary) => void> = {
     expect(r.pendingJustifications).toEqual([]);
   },
   'day-edit': (r) => expect(r.days.some((d) => d.status === 'upcoming')).toBe(true),
+  'day-edit-few-situations': (r) => expect(r.days.some((d) => d.day === r.today + 1 && d.status === 'upcoming')).toBe(true),
   'day-edit-empty': (r) => expect(r.days.some((d) => d.day === r.today + 1 && d.status === 'upcoming')).toBe(true),
   'day-locked': (r) => expect(r.todayEval.status).toBe('today'),
   plan: (r) => expect(r.days[r.days.length - 1].day).toBe(14359), // next cycle unplanned
